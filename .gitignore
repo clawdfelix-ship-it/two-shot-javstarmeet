@@ -1,0 +1,14 @@
+# macOS
+.DS_Store
+
+# editor
+.vscode/
+.idea/
+
+# deps / build (not used, but safe)
+node_modules/
+dist/
+.vercel
+
+# logs
+*.log

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>JAVStarMeet · 合照動作挑選</title>
+  <meta name="description" content="揀你同偶像嘅合照動作 — 先定數量，再逐張㨂，仲可以抽卡。" />
+  <meta name="theme-color" content="#08080a" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">J</span>
+      <span class="brand-text">
+        <strong>JAVSTAR<em>MEET</em></strong>
+        <small>PHOTO POSE PICKER</small>
+      </span>
+    </div>
+    <button class="wish-btn" id="wishBtn" type="button" aria-label="打開 Wishlist">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 4.6 13a4.9 4.9 0 0 1 7-6.9l.4.4.4-.4a4.9 4.9 0 0 1 7 6.9Z"/></svg>
+      <span>WISHLIST</span>
+      <b id="wishCount">0</b>
+    </button>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="kicker">STEP BY STEP</p>
+      <h1>揀你同偶像嘅<br /><span class="grad">合照動作</span></h1>
+      <p class="lead">先定你想影幾多張，再逐張揀動作。攞唔定主意？撳「抽卡」隨機幫你揀一個。</p>
+    </section>
+
+    <nav class="stepper" aria-label="流程">
+      <div class="step is-active" data-step-num="1"><i>01</i><span>定數量</span></div>
+      <div class="step" data-step-num="2"><i>02</i><span>揀動作</span></div>
+      <div class="step" data-step-num="3"><i>03</i><span>確認</span></div>
+    </nav>
+
+    <!-- STEP 1 : QUANTITY -->
+    <section class="panel" id="qtySection">
+      <div class="panel-head">
+        <h2>你想影幾多張？</h2>
+        <p>每張相可以揀一個動作。</p>
+      </div>
+      <div class="chips" id="qtyChips"></div>
+      <div class="panel-cta">
+        <button class="btn btn-primary" id="startBtn" type="button" disabled>開始揀動作</button>
+        <span class="hint" id="qtyHint">先揀一個數量</span>
+      </div>
+    </section>
+
+    <!-- STEP 2 : PICKER -->
+    <section class="panel is-hidden" id="pickSection">
+      <div class="toolbar" id="toolbar">
+        <div class="toolbar-left">
+          <div class="progress">
+            <span class="progress-num"><b id="pickedNum">0</b> / <span id="targetNum">0</span></span>
+            <span class="progress-label">已揀動作</span>
+          </div>
+          <div class="progress-bar"><i id="progressFill"></i></div>
+        </div>
+        <div class="toolbar-right">
+          <button class="btn btn-ghost" id="clearBtn" type="button">清空</button>
+          <button class="btn btn-gacha" id="gachaBtn" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2 4.6 4.8.4-3.6 3.2 1 4.8L12 13l-4.2 2.6 1-4.8L5.2 7.6l4.8-.4Z"/></svg>
+            抽卡
+          </button>
+          <button class="btn btn-primary" id="doneBtn" type="button" disabled>確認 Wishlist</button>
+        </div>
+      </div>
+
+      <div class="grid" id="poseGrid"></div>
+      <p class="grid-end" id="gridEnd">- 全部 73 個動作 -</p>
+    </section>
+
+    <!-- STEP 3 : WISHLIST PAGE -->
+    <section class="wish-page is-hidden" id="wishPage">
+      <div class="wish-page-head">
+        <p class="kicker">YOUR WISHLIST</p>
+        <h2>你揀咗 <em id="wpCount">0</em> 個動作</h2>
+        <p class="lead">以下就係你嘅合照動作清單。確認之前可以隨時返去修改。</p>
+      </div>
+      <div class="wish-page-grid" id="wpGrid"></div>
+      <div class="wish-page-actions">
+        <button class="btn btn-ghost" id="wpBack" type="button">返回修改</button>
+        <button class="btn btn-ghost" id="wpCopy" type="button">複製清單</button>
+        <button class="btn btn-primary" id="wpConfirm" type="button">確認清單</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>JAVStarMeet · 合照動作挑選</span>
+    <span class="dot">·</span>
+    <span>73 Poses</span>
+  </footer>
+
+  <!-- WISHLIST DRAWER -->
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-scrim" data-close-drawer></div>
+    <div class="drawer-panel">
+      <div class="drawer-head">
+        <h3>Wishlist</h3>
+        <button class="icon-btn" data-close-drawer aria-label="關閉">✕</button>
+      </div>
+      <p class="drawer-sub" id="drawerSub">仲未揀任何動作</p>
+      <ul class="wish-list" id="wishList"></ul>
+      <div class="drawer-foot">
+        <button class="btn btn-primary btn-block" id="drawerDoneBtn" type="button">確認 Wishlist</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- GACHA OVERLAY · SAO-MD style draw cutscene -->
+  <div class="overlay gacha" id="gachaOverlay" aria-hidden="true">
+    <div class="gacha-flash" id="gachaFlash" aria-hidden="true"></div>
+    <div class="gacha-stage">
+      <p class="gacha-kicker" id="gachaKicker">DRAWING A POSE</p>
+      <div class="gacha-scene">
+        <div class="gacha-aura" aria-hidden="true"></div>
+        <div class="gacha-rays" aria-hidden="true"></div>
+        <div class="gacha-rings" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="gacha-shock" aria-hidden="true"></div>
+        <div class="gacha-card">
+          <img id="gachaImg" alt="" />
+          <span class="gacha-shine" aria-hidden="true"></span>
+          <span class="gacha-frame" aria-hidden="true"></span>
+          <span class="gacha-num" id="gachaNum">POSE ---</span>
+        </div>
+      </div>
+      <p class="gacha-result" id="gachaResult">抽卡中…</p>
+      <div class="gacha-actions" id="gachaActions"></div>
+    </div>
+  </div>
+
+  <!-- LIGHTBOX -->
+  <div class="overlay lightbox" id="lightbox" aria-hidden="true">
+    <button class="lb-nav lb-prev" id="lbPrev" type="button" aria-label="上一個">‹</button>
+    <figure class="lb-figure">
+      <img id="lbImg" alt="" />
+      <figcaption id="lbCap">POSE 001</figcaption>
+    </figure>
+    <button class="lb-nav lb-next" id="lbNext" type="button" aria-label="下一個">›</button>
+    <button class="icon-btn lb-close" id="lbClose" type="button" aria-label="關閉">✕</button>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+  <script src="poses.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
