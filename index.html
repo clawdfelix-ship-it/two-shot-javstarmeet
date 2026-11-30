@@ -86,6 +86,22 @@
         </div>
       </div>
 
+      <!-- 自訂動作：揀唔到 / 有自己想法 → 上傳參考相，只存喺你部手機 -->
+      <section class="custom-sec">
+        <div class="custom-head">
+          <span class="ch-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          </span>
+          <span class="ch-text">
+            <strong>揀唔到？有自己想法？</strong>
+            <span>上傳你嘅參考動作相，會加入你嘅 Wishlist 清單。</span>
+          </span>
+          <button class="btn btn-ghost btn-mini" id="customAdd" type="button">＋ 加自訂動作</button>
+        </div>
+        <div class="custom-grid" id="customGrid"></div>
+        <p class="custom-note">＊動作不一定可用，由女優決定</p>
+      </section>
+
       <div class="grid" id="poseGrid"></div>
       <p class="grid-end" id="gridEnd">- 全部 80 個動作 -</p>
     </section>
@@ -113,6 +129,7 @@
         <p class="lead">以下就係你嘅合照動作清單。確認之前可以隨時返去修改。</p>
       </div>
       <div class="wish-page-grid" id="wpGrid"></div>
+      <p class="wp-note is-hidden" id="wpNote">＊自訂動作不一定可用，由女優決定</p>
       <div class="wish-page-actions">
         <button class="btn btn-ghost" id="wpBack" type="button">返回修改</button>
         <button class="btn btn-ghost" id="wpCopy" type="button">複製清單</button>
@@ -133,35 +150,26 @@
       </div>
     </section>
 
-    <!-- FAN SUGGESTIONS -->
+    <!-- FAN SUGGESTIONS · 去 Telegram 傳俾我 -->
     <section class="wish-page is-hidden" id="suggestPage">
       <div class="wish-page-head">
         <p class="kicker">FAN SUGGESTIONS</p>
-        <h2>粉絲建議 · 上傳參考動作</h2>
-        <p class="lead">見到有咩動作想偶像同你一齊擺？上傳參考圖，再寫低備註交俾我哋參考。經審批後先會公開展示。</p>
+        <h2>粉絲建議 · 傳俾我哋</h2>
+        <p class="lead">見到有咩動作想偶像同你一齊擺？去 Telegram 傳張參考圖俾我哋，寫低你想點影就得。</p>
       </div>
 
-      <form class="sug-form" id="sugForm" novalidate>
-        <label class="sug-drop" id="sugDrop">
-          <input type="file" id="sugFile" accept="image/*" hidden />
-          <span class="sug-preview" id="sugPreview" aria-hidden="true"></span>
-          <span class="sug-drop-text" id="sugDropText">
-            <b>撳呢度上傳參考圖</b>
-            <small>JPG / PNG / WEBP · 會自動壓縮</small>
-          </span>
-        </label>
-        <div class="sug-fields">
-          <input class="sug-input" id="sugName" type="text" maxlength="40" placeholder="你嘅名（可留空）" />
-          <textarea class="sug-note" id="sugNote" maxlength="300" placeholder="想建議咩動作？（例如：比心心、併肩、背後抱…）"></textarea>
-          <button class="btn btn-primary" id="sugSubmit" type="submit">提交建議</button>
-        </div>
-      </form>
+      <a class="tg-cta" href="https://t.me/javstarmeetfelix" target="_blank" rel="noopener">
+        <span class="tg-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M2 21 23 12 2 3v7l15 2-15 2z"/></svg>
+        </span>
+        <span class="tg-text">
+          <strong>去 Telegram 傳你嘅參考動作</strong>
+          <span>傳張相 + 寫低想建議咩動作，就得</span>
+        </span>
+        <span class="tg-go">@javstarmeetfelix ›</span>
+      </a>
 
-      <div class="sug-list-head">
-        <h3>大家嘅建議</h3>
-        <span class="hint" id="sugCount">0 個</span>
-      </div>
-      <div class="sug-list" id="sugList"></div>
+      <p class="sug-note-line">＊建議只作參考，經審核後先會採用。</p>
 
       <div class="wish-page-actions">
         <button class="btn btn-ghost" id="sugBack" type="button">返去揀動作</button>
@@ -254,6 +262,28 @@
     </figure>
     <button class="lb-nav lb-next" id="lbNext" type="button" aria-label="下一個">›</button>
     <button class="icon-btn lb-close" id="lbClose" type="button" aria-label="關閉">✕</button>
+  </div>
+
+  <!-- 自訂動作 MODAL · 上傳參考相（只存喺客戶手機 localStorage） -->
+  <div class="overlay cm-overlay" id="customModal" aria-hidden="true">
+    <div class="cm-box" role="dialog" aria-modal="true" aria-label="加自訂動作">
+      <button class="icon-btn cm-close" id="cmClose" type="button" aria-label="關閉">✕</button>
+      <h3>加自訂動作</h3>
+      <p class="cm-lead">上傳你嘅參考動作相，會加入你嘅 Wishlist 清單。<br /><small>＊動作不一定可用，由女優決定</small></p>
+      <label class="sug-drop cm-drop" id="cmDrop">
+        <input type="file" id="cmFile" accept="image/*" hidden />
+        <span class="sug-preview" id="cmPreview" aria-hidden="true"></span>
+        <span class="sug-drop-text" id="cmDropText">
+          <b>撳呢度上傳參考相</b>
+          <small>JPG / PNG / WEBP · 只存喺你部手機</small>
+        </span>
+      </label>
+      <textarea class="sug-note cm-note" id="cmNote" maxlength="120" placeholder="想影咩？可以寫低（可留空）"></textarea>
+      <div class="cm-actions">
+        <button class="btn btn-ghost" id="cmCancel" type="button">取消</button>
+        <button class="btn btn-primary" id="cmSave" type="button">加入 Wishlist</button>
+      </div>
+    </div>
   </div>
 
   <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
