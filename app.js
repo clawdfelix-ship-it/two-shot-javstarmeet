@@ -1,6 +1,6 @@
 /* ============================================================
    JAVStarMeet · Photo Pose Picker  —  app logic
-   Flow: ① 定數量 → ② 逐張揀 / 抽卡 → ③ 確認 Wishlist
+   Flow: ① 定數量 → ② 逐張揀 / 抽卡 → ③ 逐張揀影法 → ④ 確認 Wishlist
    ============================================================ */
 (function () {
   "use strict";
@@ -10,11 +10,12 @@
   var MAX_QTY = 12;
   var STORE_KEY = "javstar_pose_picker_v1";
 
-  var state = { count: 0, picked: [] };
+  var state = { count: 0, picked: [], shot: {} };
 
   /* ---- element refs ---- */
   var $ = function (id) { return document.getElementById(id); };
   var el = {
+    brandHome: $("brandHome"),
     wishBtn: $("wishBtn"), wishCount: $("wishCount"),
     qtyChips: $("qtyChips"), startBtn: $("startBtn"), qtyHint: $("qtyHint"),
     pickSection: $("pickSection"), poseGrid: $("poseGrid"),
@@ -25,6 +26,8 @@
     gachaImg: $("gachaImg"), gachaNum: $("gachaNum"), gachaResult: $("gachaResult"), gachaActions: $("gachaActions"),
     gachaKicker: $("gachaKicker"), gachaFlash: $("gachaFlash"),
     lightbox: $("lightbox"), lbImg: $("lbImg"), lbCap: $("lbCap"), lbPrev: $("lbPrev"), lbNext: $("lbNext"), lbClose: $("lbClose"),
+    shotPage: $("shotPage"), shotGrid: $("shotGrid"), shotHint: $("shotHint"),
+    shBack: $("shBack"), shConfirm: $("shConfirm"),
     wishPage: $("wishPage"), wpGrid: $("wpGrid"), wpCount: $("wpCount"),
     wpBack: $("wpBack"), wpCopy: $("wpCopy"), wpConfirm: $("wpConfirm"),
     popularBtn: $("popularBtn"), suggestBtn: $("suggestBtn"),
@@ -45,6 +48,19 @@
   function isPicked(n) { return state.picked.indexOf(n) !== -1; }
   function label(n) { return "POSE " + pad(n); }
 
+  /* ---- 影法：手機 / 拍立得 ---- */
+  var SHOT_LABEL = { phone: "手機", polaroid: "拍立得" };
+  var SHOT_SVG = {
+    phone: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 5.5h3"/></svg>',
+    polaroid: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><rect x="6.5" y="6.5" width="11" height="9"/><path d="M6.5 18.2h11"/></svg>'
+  };
+  function shotOf(n) { return state.shot[n] || ""; }
+  function shotsReady() {
+    return state.count > 0 && state.picked.length === state.count &&
+      state.picked.every(function (n) { return !!state.shot[n]; });
+  }
+  function dropShot(n) { delete state.shot[n]; }
+
   function save() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
   }
@@ -56,6 +72,11 @@
       if (s && typeof s.count === "number" && Array.isArray(s.picked)) {
         state.count = Math.min(Math.max(0, s.count), MAX_QTY);
         state.picked = s.picked.filter(function (n) { return n >= 1 && n <= TOTAL; });
+        var sh = s.shot && typeof s.shot === "object" ? s.shot : {};
+        state.shot = {};
+        state.picked.forEach(function (n) {
+          if (SHOT_LABEL[sh[n]] !== undefined) state.shot[n] = sh[n];
+        });
       }
     } catch (e) {}
   }
@@ -87,6 +108,7 @@
   function setCount(v) {
     state.count = v;
     if (state.picked.length > v) {
+      state.picked.slice(v).forEach(dropShot);
       state.picked = state.picked.slice(0, v);
       toast("數量改細，已自動移除多出嘅動作", "warn");
     }
@@ -150,6 +172,7 @@
   function togglePick(n) {
     if (isPicked(n)) {
       state.picked = state.picked.filter(function (x) { return x !== n; });
+      dropShot(n);
     } else if (state.count === 0) {
       toast("先喺上面揀返數量先", "warn");
       return;
@@ -161,7 +184,7 @@
     }
     paintCard(n);
     if (state.picked.length === state.count && state.count > 0) {
-      toast("已揀齊 " + state.count + " 張！可以確認 Wishlist", "gold");
+      toast("已揀齊 " + state.count + " 張！可以揀影法", "gold");
     }
     syncAll();
     save();
@@ -187,6 +210,7 @@
   el.clearBtn.addEventListener("click", function () {
     if (!state.picked.length) return;
     state.picked = [];
+    state.shot = {};
     POSES.forEach(function (p) { paintCard(p.n); });
     syncAll();
     save();
@@ -219,14 +243,18 @@
     }
 
     renderWishlist();
+    syncShot();
     syncStepper();
   }
 
   function syncStepper() {
     var full = state.count > 0 && state.picked.length === state.count;
     var active = 1;
-    if (state.count > 0) active = full ? 3 : 2;
-    if (currentView === "wishlist") active = 3;
+    if (state.count > 0) active = 2;
+    if (full) active = 3;
+    if (shotsReady()) active = 4;
+    if (currentView === "shot") active = 3;
+    if (currentView === "wishlist") active = 4;
     steps.forEach(function (s, i) {
       var idx = i + 1;
       s.classList.toggle("is-active", idx === active);
@@ -249,10 +277,12 @@
       li.className = "wish-item";
       li.innerHTML =
         '<img src="' + p.thumb + '" alt="' + label(n) + '">' +
-        '<span class="wi-info"><strong>' + label(n) + "</strong><small>第 " + (i + 1) + " 張</small></span>" +
+        '<span class="wi-info"><strong>' + label(n) + "</strong><small>第 " + (i + 1) + " 張" +
+          (shotOf(n) ? " · " + SHOT_LABEL[shotOf(n)] : "") + "</small></span>" +
         '<button class="wi-del" type="button" aria-label="移除">\u2715</button>';
       li.querySelector(".wi-del").addEventListener("click", function () {
         state.picked = state.picked.filter(function (x) { return x !== n; });
+        dropShot(n);
         paintCard(n);
         syncAll();
         save();
@@ -398,7 +428,7 @@
   });
 
   /* ---- PAGE VIEWS : pick / wishlist / popular / suggest / admin ---- */
-  var VIEWS = ["pick", "wishlist", "popular", "suggest", "admin"];
+  var VIEWS = ["pick", "shot", "wishlist", "popular", "suggest", "admin"];
   var currentView = "pick";
 
   function showView(view) {
@@ -407,10 +437,12 @@
     VIEWS.forEach(function (v) {
       document.body.classList.toggle("view-" + v, v === view && v !== "pick");
     });
+    el.shotPage.classList.toggle("is-hidden", view !== "shot");
     el.wishPage.classList.toggle("is-hidden", view !== "wishlist");
     el.popularPage.classList.toggle("is-hidden", view !== "popular");
     el.suggestPage.classList.toggle("is-hidden", view !== "suggest");
     el.adminPage.classList.toggle("is-hidden", view !== "admin");
+    if (view === "shot") renderShotPage();
     if (view === "wishlist") renderWishPage();
     if (view === "popular") renderPopular();
     if (view === "suggest") { renderSuggestions(); loadSuggestions(); }
@@ -425,15 +457,33 @@
     if (hash && location.hash !== hash) history.pushState({ view: view }, "", hash);
   }
 
+  el.brandHome.addEventListener("click", function () {
+    closeDrawer();
+    showView("pick");
+    if (location.hash) history.pushState({ view: "pick" }, "", location.pathname + location.search);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
   el.popularBtn.addEventListener("click", function () { goPage("popular", "#popular"); });
   el.suggestBtn.addEventListener("click", function () { goPage("suggest", "#suggest"); });
   el.popBack.addEventListener("click", function () { showView("pick"); });
   el.sugBack.addEventListener("click", function () { showView("pick"); });
   el.adminBack.addEventListener("click", function () { showView("pick"); });
 
-  function openWishPage() {
+  function openShotPage() {
     if (!state.count || state.picked.length !== state.count) {
-      toast("要揀齊 " + (state.count || 0) + " 張先可以睇 Wishlist", "warn");
+      toast("要揀齊 " + (state.count || 0) + " 張先可以揀影法", "warn");
+      return;
+    }
+    closeDrawer();
+    showView("shot");
+    if (location.hash !== "#shot") history.pushState({ view: "shot" }, "", "#shot");
+  }
+
+  function openWishPage() {
+    if (!shotsReady()) {
+      toast("仲有動作未揀影法", "warn");
+      openShotPage();
       return;
     }
     closeDrawer();
@@ -458,12 +508,15 @@
       var p = pose(n);
       var card = document.createElement("div");
       card.className = "wp-card";
+      var m = shotOf(n);
       card.innerHTML =
         '<img src="' + p.full + '" loading="lazy" decoding="async" alt="' + label(n) + '">' +
+        (m ? '<span class="wp-shot is-' + m + '">' + SHOT_SVG[m] + SHOT_LABEL[m] + "</span>" : "") +
         '<span class="wp-num">' + label(n) + "</span>" +
         '<button class="wp-del" type="button" aria-label="移除">\u2715</button>';
       card.querySelector(".wp-del").addEventListener("click", function () {
         state.picked = state.picked.filter(function (x) { return x !== n; });
+        dropShot(n);
         paintCard(n);
         syncAll();
         save();
@@ -478,8 +531,77 @@
     });
   }
 
-  el.doneBtn.addEventListener("click", openWishPage);
-  el.drawerDoneBtn.addEventListener("click", openWishPage);
+  /* ---- STEP 3 : 影法（手機 / 拍立得） ---- */
+  function renderShotPage() {
+    var list = state.picked.slice().sort(function (a, b) { return a - b; });
+    el.shotGrid.innerHTML = "";
+    if (!list.length) {
+      var empty = document.createElement("p");
+      empty.className = "wish-page-empty";
+      empty.textContent = "仲未揀任何動作 · 返去揀返幾個先";
+      el.shotGrid.appendChild(empty);
+      syncShot();
+      return;
+    }
+    list.forEach(function (n) {
+      var p = pose(n);
+      var cur = shotOf(n);
+      var card = document.createElement("div");
+      card.className = "shot-card" + (cur ? " is-done" : "");
+      card.dataset.n = n;
+      card.innerHTML =
+        '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="' + label(n) + '">' +
+        '<div class="shot-body">' +
+          '<span class="shot-num">' + label(n) + "</span>" +
+          '<div class="shot-opts" role="group" aria-label="' + label(n) + '嘅拍攝方式">' +
+            '<button class="shot-opt' + (cur === "phone" ? " is-on" : "") + '" data-m="phone" type="button" aria-pressed="' +
+              (cur === "phone") + '">' + SHOT_SVG.phone + "手機</button>" +
+            '<button class="shot-opt' + (cur === "polaroid" ? " is-on" : "") + '" data-m="polaroid" type="button" aria-pressed="' +
+              (cur === "polaroid") + '">' + SHOT_SVG.polaroid + "拍立得</button>" +
+          "</div>" +
+        "</div>";
+      card.querySelector("img").addEventListener("click", function () { openLightbox(n); });
+      Array.prototype.forEach.call(card.querySelectorAll(".shot-opt"), function (b) {
+        b.addEventListener("click", function () { setShot(n, b.dataset.m); });
+      });
+      el.shotGrid.appendChild(card);
+    });
+    syncShot();
+  }
+
+  function setShot(n, m) {
+    if (SHOT_LABEL[m] === undefined) return;
+    state.shot[n] = m;
+    var card = el.shotGrid.querySelector('.shot-card[data-n="' + n + '"]');
+    if (card) {
+      card.classList.add("is-done");
+      Array.prototype.forEach.call(card.querySelectorAll(".shot-opt"), function (b) {
+        var on = b.dataset.m === m;
+        b.classList.toggle("is-on", on);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    }
+    save();
+    syncShot();
+    syncStepper();
+  }
+
+  function syncShot() {
+    if (!el.shConfirm) return;
+    var left = state.picked.filter(function (n) { return !state.shot[n]; }).length;
+    el.shConfirm.disabled = !shotsReady();
+    el.shotHint.textContent = !state.picked.length ? "未揀任何動作"
+      : (left ? "仲有 " + left + " 張未揀影法" : "全部揀好 \u2713");
+    el.shotHint.classList.toggle("is-ok", !!state.picked.length && !left);
+  }
+
+  el.doneBtn.addEventListener("click", openShotPage);
+  el.drawerDoneBtn.addEventListener("click", openShotPage);
+  el.shConfirm.addEventListener("click", openWishPage);
+  el.shBack.addEventListener("click", function () {
+    showView("pick");
+    el.pickSection.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
 
   el.wpBack.addEventListener("click", function () {
     showView("pick");
@@ -493,7 +615,8 @@
 
   function viewFromHash() {
     var h = location.hash;
-    if (h === "#wishlist" && state.count && state.picked.length === state.count) return "wishlist";
+    if (h === "#shot" && state.count && state.picked.length === state.count) return "shot";
+    if (h === "#wishlist" && shotsReady()) return "wishlist";
     if (h === "#popular") return "popular";
     if (h === "#suggest") return "suggest";
     if (h === "#admin") return "admin";
@@ -508,7 +631,10 @@
   el.wpCopy.addEventListener("click", function () {
     var list = state.picked.slice().sort(function (a, b) { return a - b; });
     var text = "JAVStarMeet 合照動作 Wishlist（共 " + list.length + " 張）\n" +
-      list.map(function (n) { return "\u2022 " + label(n); }).join("\n");
+      list.map(function (n) {
+        var m = shotOf(n);
+        return "\u2022 " + label(n) + (m ? " · " + SHOT_LABEL[m] : "");
+      }).join("\n");
     var done = function () { toast("已複製清單 \u2713", "gold"); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });

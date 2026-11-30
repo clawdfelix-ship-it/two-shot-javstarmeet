@@ -95,7 +95,13 @@ body::after {
   border-bottom: 1px solid var(--line);
 }
 
-.brand { display: flex; align-items: center; gap: 12px; }
+.brand {
+  display: flex; align-items: center; gap: 12px;
+  background: none; border: 0; padding: 0;
+  font: inherit; text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+.brand:hover .brand-mark { filter: brightness(1.12); }
 
 .brand-mark {
   display: grid;
@@ -276,6 +282,7 @@ main {
 
 .panel-cta { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .hint { color: var(--muted-2); font-size: 12.5px; }
+.hint.is-ok { color: var(--gold-soft); }
 
 /* buttons ---------------------------------------------------- */
 .btn {
@@ -556,6 +563,10 @@ main {
 .drawer-foot { padding-top: 16px; }
 
 /* wishlist page (step 3) ------------------------------------ */
+body.view-shot .hero,
+body.view-shot .stepper,
+body.view-shot #qtySection,
+body.view-shot #pickSection,
 body.view-wishlist .hero,
 body.view-wishlist .stepper,
 body.view-wishlist #qtySection,
@@ -597,12 +608,14 @@ body.view-suggest #pickSection { display: none; }
 .wp-card .wp-num {
   position: absolute;
   left: 0; right: 0; bottom: 0;
-  padding: 30px 12px 13px;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.22em;
+  padding: 11px 14px 13px;
+  font-size: clamp(26px, 3vw, 38px);
+  font-weight: 800;
+  letter-spacing: 0.1em;
   color: var(--gold-soft);
-  background: linear-gradient(0deg, rgba(6, 5, 8, 0.95), transparent);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+  background: rgba(10, 9, 13, 0.94);
+  border-top: 1px solid rgba(216, 178, 108, 0.4);
 }
 .wp-card .wp-del {
   position: absolute;
@@ -629,6 +642,80 @@ body.view-suggest #pickSection { display: none; }
   padding-top: clamp(22px, 3vw, 32px);
   border-top: 1px solid var(--line);
 }
+
+.wp-card .wp-shot {
+  position: absolute;
+  top: 12px; left: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  font-size: clamp(13px, 1.4vw, 15px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+}
+.wp-card .wp-shot svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; }
+.wp-card .wp-shot.is-phone {
+  background: linear-gradient(160deg, var(--gold-soft), var(--gold));
+  color: #180a0e;
+}
+.wp-card .wp-shot.is-polaroid {
+  background: linear-gradient(160deg, #e35a7c, var(--wine));
+  color: #fff;
+}
+
+/* shot mode · 手機 / 拍立得 ------------------------------------ */
+.shot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: clamp(12px, 2vw, 20px);
+}
+.shot-card {
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  animation: fade .35s ease both;
+}
+.shot-card.is-done { border-color: rgba(216, 178, 108, 0.5); }
+.shot-card img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; cursor: zoom-in; }
+.shot-body { padding: 13px 14px 15px; }
+.shot-num {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: var(--gold-soft);
+}
+.shot-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.shot-opt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: transform .16s, border-color .16s, color .16s, background .16s, box-shadow .2s;
+}
+.shot-opt svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.shot-opt:hover { transform: translateY(-1px); border-color: var(--line-strong); color: var(--text); }
+.shot-opt.is-on {
+  border-color: var(--gold);
+  color: #180a0e;
+  background: linear-gradient(160deg, var(--gold-soft), var(--gold));
+  box-shadow: 0 8px 20px rgba(216, 178, 108, 0.26);
+}
+
 
 /* popularity leaderboard ------------------------------------- */
 .rank-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }

@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>JAVStarMeet · 合照動作挑選</title>
-  <meta name="description" content="揀你同偶像嘅合照動作 — 先定數量，再逐張㨂，仲可以抽卡。" />
+  <meta name="description" content="揀你同偶像嘅合照動作 — 先定數量，再逐張㨂，最後為每張揀手機定拍立得。" />
   <meta name="theme-color" content="#08080a" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -15,13 +15,13 @@
   <div class="bg-glow" aria-hidden="true"></div>
 
   <header class="topbar">
-    <div class="brand">
+    <button class="brand" id="brandHome" type="button" aria-label="返主頁">
       <span class="brand-mark">J</span>
       <span class="brand-text">
         <strong>JAVSTAR<em>MEET</em></strong>
         <small>PHOTO POSE PICKER</small>
       </span>
-    </div>
+    </button>
     <div class="topbar-actions">
       <button class="pill-btn" id="popularBtn" type="button" aria-label="睇人氣榜">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 4.6 13a4.9 4.9 0 0 1 7-6.9l.4.4.4-.4a4.9 4.9 0 0 1 7 6.9Z"/></svg>
@@ -43,13 +43,14 @@
     <section class="hero">
       <p class="kicker">STEP BY STEP</p>
       <h1>揀你同偶像嘅<br /><span class="grad">合照動作</span></h1>
-      <p class="lead">先定你想影幾多張，再逐張揀動作。攞唔定主意？撳「抽卡」隨機幫你揀一個。</p>
+      <p class="lead">先定你想影幾多張，再逐張揀動作，最後為每張揀「手機」定「拍立得」。攞唔定主意？撳「抽卡」隨機幫你揀一個。</p>
     </section>
 
     <nav class="stepper" aria-label="流程">
       <div class="step is-active" data-step-num="1"><i>01</i><span>定數量</span></div>
       <div class="step" data-step-num="2"><i>02</i><span>揀動作</span></div>
-      <div class="step" data-step-num="3"><i>03</i><span>確認</span></div>
+      <div class="step" data-step-num="3"><i>03</i><span>揀影法</span></div>
+      <div class="step" data-step-num="4"><i>04</i><span>確認</span></div>
     </nav>
 
     <!-- STEP 1 : QUANTITY -->
@@ -81,7 +82,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2 4.6 4.8.4-3.6 3.2 1 4.8L12 13l-4.2 2.6 1-4.8L5.2 7.6l4.8-.4Z"/></svg>
             抽卡
           </button>
-          <button class="btn btn-primary" id="doneBtn" type="button" disabled>確認 Wishlist</button>
+          <button class="btn btn-primary" id="doneBtn" type="button" disabled>揀影法</button>
         </div>
       </div>
 
@@ -89,7 +90,22 @@
       <p class="grid-end" id="gridEnd">- 全部 80 個動作 -</p>
     </section>
 
-    <!-- STEP 3 : WISHLIST PAGE -->
+    <!-- STEP 3 : SHOT MODE（逐張揀 手機 / 拍立得） -->
+    <section class="wish-page is-hidden" id="shotPage">
+      <div class="wish-page-head">
+        <p class="kicker">PICK YOUR SHOT</p>
+        <h2>每張動作想點影？</h2>
+        <p class="lead">逐張揀「手機」定「拍立得」。全部揀完先可以確認清單。</p>
+      </div>
+      <div class="shot-grid" id="shotGrid"></div>
+      <div class="wish-page-actions">
+        <button class="btn btn-ghost" id="shBack" type="button">返去改動作</button>
+        <span class="hint" id="shotHint">仲有 0 張未揀</span>
+        <button class="btn btn-primary" id="shConfirm" type="button" disabled>確認 Wishlist</button>
+      </div>
+    </section>
+
+    <!-- STEP 4 : WISHLIST PAGE -->
     <section class="wish-page is-hidden" id="wishPage">
       <div class="wish-page-head">
         <p class="kicker">YOUR WISHLIST</p>
@@ -202,7 +218,7 @@
       <p class="drawer-sub" id="drawerSub">仲未揀任何動作</p>
       <ul class="wish-list" id="wishList"></ul>
       <div class="drawer-foot">
-        <button class="btn btn-primary btn-block" id="drawerDoneBtn" type="button">確認 Wishlist</button>
+        <button class="btn btn-primary btn-block" id="drawerDoneBtn" type="button">揀影法</button>
       </div>
     </div>
   </aside>
