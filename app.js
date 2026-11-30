@@ -29,8 +29,6 @@
     wpBack: $("wpBack"), wpCopy: $("wpCopy"), wpConfirm: $("wpConfirm"),
     popularBtn: $("popularBtn"), suggestBtn: $("suggestBtn"),
     popularPage: $("popularPage"), popGrid: $("popGrid"), popTotal: $("popTotal"), popBack: $("popBack"),
-    lposeBtn: $("lposeBtn"),
-    lposePage: $("lposePage"), lpGrid: $("lpGrid"), lpCount: $("lpCount"), lpBack: $("lpBack"),
     suggestPage: $("suggestPage"), sugForm: $("sugForm"), sugFile: $("sugFile"),
     sugPreview: $("sugPreview"), sugDropText: $("sugDropText"), sugName: $("sugName"), sugNote: $("sugNote"),
     sugSubmit: $("sugSubmit"), sugList: $("sugList"), sugCount: $("sugCount"), sugBack: $("sugBack"),
@@ -373,28 +371,19 @@
   });
 
   /* ---- LIGHTBOX ---- */
-  var lbList = POSES;          // 現正瀏覽嘅相集（可切換 POSE / LPOSE）
-  var lbLabelFn = label;
-  var lbIdx = 0;
-
-  function paintLightbox() {
-    var p = lbList[lbIdx];
-    el.lbImg.src = p.full;
-    el.lbCap.textContent = lbLabelFn(p.n);
-  }
-  function openLightboxAt(list, labelFn, idx) {
-    lbList = list;
-    lbLabelFn = labelFn;
-    lbIdx = idx;
-    paintLightbox();
+  var lbCurrent = 1;
+  function openLightbox(n) {
+    lbCurrent = n;
+    el.lbImg.src = pose(n).full;
+    el.lbCap.textContent = label(n);
     el.lightbox.classList.add("is-open");
     document.body.classList.add("no-scroll");
   }
-  function openLightbox(n) { openLightboxAt(POSES, label, n - 1); }
   function closeLightbox() { el.lightbox.classList.remove("is-open"); document.body.classList.remove("no-scroll"); }
   function stepLb(d) {
-    lbIdx = (lbIdx + d + lbList.length) % lbList.length;
-    paintLightbox();
+    lbCurrent = ((lbCurrent - 1 + d + TOTAL) % TOTAL) + 1;
+    el.lbImg.src = pose(lbCurrent).full;
+    el.lbCap.textContent = label(lbCurrent);
   }
   el.lbClose.addEventListener("click", closeLightbox);
   el.lbPrev.addEventListener("click", function (e) { e.stopPropagation(); stepLb(-1); });
@@ -408,8 +397,8 @@
     if (e.key === "ArrowRight") stepLb(1);
   });
 
-  /* ---- PAGE VIEWS : pick / wishlist / popular / suggest / lpose / admin ---- */
-  var VIEWS = ["pick", "wishlist", "popular", "suggest", "lpose", "admin"];
+  /* ---- PAGE VIEWS : pick / wishlist / popular / suggest / admin ---- */
+  var VIEWS = ["pick", "wishlist", "popular", "suggest", "admin"];
   var currentView = "pick";
 
   function showView(view) {
@@ -421,12 +410,10 @@
     el.wishPage.classList.toggle("is-hidden", view !== "wishlist");
     el.popularPage.classList.toggle("is-hidden", view !== "popular");
     el.suggestPage.classList.toggle("is-hidden", view !== "suggest");
-    el.lposePage.classList.toggle("is-hidden", view !== "lpose");
     el.adminPage.classList.toggle("is-hidden", view !== "admin");
     if (view === "wishlist") renderWishPage();
     if (view === "popular") renderPopular();
     if (view === "suggest") { renderSuggestions(); loadSuggestions(); }
-    if (view === "lpose") renderLpose();
     if (view === "admin") renderAdmin();
     if (view !== "pick") window.scrollTo({ top: 0, behavior: "auto" });
     syncStepper();
@@ -440,9 +427,7 @@
 
   el.popularBtn.addEventListener("click", function () { goPage("popular", "#popular"); });
   el.suggestBtn.addEventListener("click", function () { goPage("suggest", "#suggest"); });
-  el.lposeBtn.addEventListener("click", function () { goPage("lpose", "#lpose"); });
   el.popBack.addEventListener("click", function () { showView("pick"); });
-  el.lpBack.addEventListener("click", function () { showView("pick"); });
   el.sugBack.addEventListener("click", function () { showView("pick"); });
   el.adminBack.addEventListener("click", function () { showView("pick"); });
 
@@ -511,7 +496,6 @@
     if (h === "#wishlist" && state.count && state.picked.length === state.count) return "wishlist";
     if (h === "#popular") return "popular";
     if (h === "#suggest") return "suggest";
-    if (h === "#lpose") return "lpose";
     if (h === "#admin") return "admin";
     return "pick";
   }
@@ -661,37 +645,6 @@
       vb.addEventListener("keydown", function (e) { e.stopPropagation(); });
       el.popGrid.appendChild(card);
     });
-  }
-
-  /* ============================================================
-     LPOSE 動作集 · 對比重覆（獨立分頁，唔影響原有 73 個）
-     ============================================================ */
-  var LPOSE = window.LOTTERY || [];
-
-  function lpLabel(n) { return "LPOSE " + pad(n); }
-
-  function renderLpose() {
-    if (el.lpCount) el.lpCount.textContent = LPOSE.length;
-    if (!el.lpGrid || el.lpGrid.dataset.built) return;
-    el.lpGrid.dataset.built = "1";
-    var frag = document.createDocumentFragment();
-    LPOSE.forEach(function (p, i) {
-      var card = document.createElement("div");
-      card.className = "card";
-      card.setAttribute("role", "button");
-      card.setAttribute("tabindex", "0");
-      card.innerHTML =
-        '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="' + lpLabel(p.n) + '">' +
-        '<span class="card-foot">' +
-          '<span class="card-tag"><em>LPOSE</em><b>' + pad(p.n) + "</b></span>" +
-        "</span>";
-      card.addEventListener("click", function () { openLightboxAt(LPOSE, lpLabel, i); });
-      card.addEventListener("keydown", function (e) {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openLightboxAt(LPOSE, lpLabel, i); }
-      });
-      frag.appendChild(card);
-    });
-    el.lpGrid.appendChild(frag);
   }
 
   /* ============================================================
