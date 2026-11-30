@@ -122,7 +122,7 @@
       <div class="wish-page-head">
         <p class="kicker">FAN SUGGESTIONS</p>
         <h2>粉絲建議 · 上傳參考動作</h2>
-        <p class="lead">見到有咩動作想偶像同你一齊擺？上傳參考圖，再寫低備註交俾我哋參考。</p>
+        <p class="lead">見到有咩動作想偶像同你一齊擺？上傳參考圖，再寫低備註交俾我哋參考。經審批後先會公開展示。</p>
       </div>
 
       <form class="sug-form" id="sugForm" novalidate>
@@ -149,6 +149,38 @@
 
       <div class="wish-page-actions">
         <button class="btn btn-ghost" id="sugBack" type="button">返去揀動作</button>
+      </div>
+    </section>
+
+    <!-- ADMIN · 審批（隱藏頁，網址 #admin） -->
+    <section class="wish-page is-hidden" id="adminPage">
+      <div class="wish-page-head">
+        <p class="kicker">ADMIN · REVIEW</p>
+        <h2>粉絲建議 · 審批</h2>
+        <p class="lead">只有「已批准」嘅建議會公開展示。</p>
+      </div>
+
+      <div class="admin-lock" id="adminLock">
+        <input class="sug-input" id="adminToken" type="password" placeholder="管理密碼" autocomplete="current-password" />
+        <button class="btn btn-primary" id="adminUnlock" type="button">解鎖</button>
+        <p class="admin-hint" id="adminLockMsg">請輸入管理密碼先可以審批建議。</p>
+      </div>
+
+      <div class="admin-body is-hidden" id="adminBody">
+        <div class="admin-bar">
+          <div class="admin-tabs" id="adminTabs">
+            <button class="admin-tab is-on" data-f="pending" type="button">待審批</button>
+            <button class="admin-tab" data-f="approved" type="button">已批准</button>
+            <button class="admin-tab" data-f="rejected" type="button">已拒絕</button>
+            <button class="admin-tab" data-f="all" type="button">全部</button>
+          </div>
+          <button class="btn btn-ghost btn-mini" id="adminLockBtn" type="button">鎖定</button>
+        </div>
+        <div class="sug-list" id="adminList"></div>
+      </div>
+
+      <div class="wish-page-actions">
+        <button class="btn btn-ghost" id="adminBack" type="button">返去揀動作</button>
       </div>
     </section>
   </main>

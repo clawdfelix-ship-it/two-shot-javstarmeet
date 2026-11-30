@@ -1,8 +1,9 @@
 /* ============================================================
    /api/suggest
-   GET  → { ok, items: [ { id, url, name, note, ts } ] }
-   POST { image: dataURL, name, note } → { ok, item }
-   儲存：Vercel Blob（圖片）+ Upstash Redis（文字資料）
+   GET  → { ok, items: [ { id, url, name, note, ts } ] }  只回「已批准」
+   POST { image: dataURL, name, note } → { ok, item }      新提交 = 待審批
+   儲存：Vercel Blob（圖片）+ Upstash Redis HASH（文字資料）
+   HASH key = jvm:suggestions，field = id，value = JSON
    需要的環境變數（Vercel 連結 store 後自動注入）：
      BLOB_READ_WRITE_TOKEN
      KV_REST_API_URL / KV_REST_API_TOKEN
@@ -34,16 +35,46 @@ async function redis(command) {
   return data ? data.result : null;
 }
 
+// HGETALL 可能回 [f, v, f, v, ...] 或 { f: v }
+function parseItems(raw) {
+  var out = [];
+  if (Array.isArray(raw)) {
+    for (var i = 0; i + 1 < raw.length; i += 2) {
+      try { out.push(JSON.parse(raw[i + 1])); } catch (e) {}
+    }
+  } else if (raw && typeof raw === "object") {
+    Object.keys(raw).forEach(function (k) {
+      try { out.push(JSON.parse(raw[k])); } catch (e) {}
+    });
+  }
+  return out;
+}
+
+function isApproved(it) { return !it.status || it.status === "approved"; }
+
+// 只保留最新 MAX_ITEMS 條「非待審批」；待審批一律保留（等緊人手審）
+async function trim() {
+  var all = parseItems(await redis(["HGETALL", KEY]));
+  if (all.length <= MAX_ITEMS) return;
+  var pending = all.filter(function (it) { return it.status === "pending"; });
+  var rest = all.filter(function (it) { return it.status !== "pending"; })
+    .sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); })
+    .slice(0, Math.max(0, MAX_ITEMS - pending.length));
+  var keep = {};
+  pending.concat(rest).forEach(function (it) { keep[it.id] = 1; });
+  var drop = all.filter(function (it) { return !keep[it.id]; }).map(function (it) { return it.id; });
+  if (drop.length) await redis(["HDEL", KEY].concat(drop));
+}
+
 module.exports = async function handler(req, res) {
   var configured = Boolean(KV_URL && KV_TOKEN);
 
   try {
     if (req.method === "GET") {
       if (!configured) return res.status(503).json({ ok: false, error: "not_configured" });
-      var raw = (await redis(["LRANGE", KEY, 0, MAX_ITEMS - 1])) || [];
-      var items = raw.map(function (s) {
-        try { return JSON.parse(s); } catch (e) { return null; }
-      }).filter(Boolean);
+      var items = parseItems(await redis(["HGETALL", KEY]))
+        .filter(isApproved)
+        .sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
       res.setHeader("Cache-Control", "no-store");
       return res.status(200).json({ ok: true, items: items });
     }
@@ -72,9 +103,9 @@ module.exports = async function handler(req, res) {
         contentType: contentType,
       });
 
-      var item = { id: id, url: blob.url, name: name, note: note, ts: Date.now() };
-      await redis(["LPUSH", KEY, JSON.stringify(item)]);
-      await redis(["LTRIM", KEY, 0, MAX_ITEMS - 1]);
+      var item = { id: id, url: blob.url, name: name, note: note, ts: Date.now(), status: "pending" };
+      await redis(["HSET", KEY, id, JSON.stringify(item)]);
+      await trim();
 
       res.setHeader("Cache-Control", "no-store");
       return res.status(200).json({ ok: true, item: item });

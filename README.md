@@ -7,7 +7,8 @@ A single-page website that lets a customer:
 3. **Draw randomly** with the 抽卡 (gacha) button — the drawn pose is added to the wishlist automatically.
 4. **Review the Wishlist** and confirm it.
 5. **Vote ♥ on favourite poses** — a live leaderboard shows the most-loved poses.
-6. **Suggest a pose** — fans can upload a reference image with an optional note.
+6. **Suggest a pose** — fans can upload a reference image with an optional note. Submissions
+   are **held for review** and only appear publicly after the owner approves them.
 
 Front end: plain HTML / CSS / JS (no build step). Backend: Vercel Serverless Functions
 (`api/`) + Upstash Redis (vote counts, suggestion metadata) + Vercel Blob (suggestion images).
@@ -21,15 +22,26 @@ Front end: plain HTML / CSS / JS (no build step). Backend: Vercel Serverless Fun
 | --- | --- |
 | `index.html` | Page structure |
 | `styles.css` | Dark-luxury theme (wine + champagne-gold) |
-| `app.js` | Flow logic (quantity → pick → gacha → wishlist → vote → suggest) |
+| `app.js` | Flow logic (quantity → pick → gacha → wishlist → vote → suggest → review) |
 | `poses.js` | Auto-generated pose manifest (73 entries) |
 | `poses/thumb/*.webp` | 480px grid thumbnails |
 | `poses/full/*.webp` | 1080px lightbox images |
 | `api/votes.js` | `GET` site-wide vote counts · `POST` ±1 vote |
-| `api/suggest.js` | `GET` suggestions · `POST` upload image + note |
+| `api/suggest.js` | `GET` approved suggestions · `POST` upload image + note (pending) |
+| `api/admin.js` | `GET` all suggestions · `POST` approve / reject (needs `ADMIN_TOKEN`) |
 | `package.json` | Serverless dependency (`@vercel/blob`) |
 
 Wishlist state is saved in `localStorage`, so a refresh keeps it.
+
+## Reviewing fan suggestions (admin)
+
+Suggestions start as **待審批 (pending)** and are hidden from the public list until approved.
+
+1. Open the hidden admin page: `https://<your-site>/#admin`
+2. Enter your `ADMIN_TOKEN` (see below) to unlock.
+3. Use the tabs (待審批 / 已批准 / 已拒絕 / 全部) and click **批准** or **拒絕**.
+
+The token is remembered in `localStorage`; click **鎖定** to sign out.
 
 ## Local preview
 
@@ -53,15 +65,17 @@ git push -u origin main
 Then in Vercel: **New Project → Import the repo → Framework Preset: Other → Deploy**.
 No build command or output directory needed — Vercel auto-detects `api/` as Serverless Functions.
 
-### Enable the backend (vote + suggest)
+### Enable the backend (vote + suggest + review)
 
-Two stores are required, both injected as env vars automatically once linked:
+Three things are needed. Stores are injected as env vars automatically once linked:
 
 1. **Upstash for Redis** — Vercel dashboard → *Storage* → **Create Database → Upstash for Redis**
    (free tier), then **Connect** to the project. Injects `KV_REST_API_URL` / `KV_REST_API_TOKEN`.
 2. **Vercel Blob** — *Storage* → **Create → Blob**, then **Connect**. Injects `BLOB_READ_WRITE_TOKEN`.
+3. **`ADMIN_TOKEN`** — *Project → Settings → Environment Variables* → add `ADMIN_TOKEN` with a
+   secret of your choice. This is the password for the `/#admin` review page.
 
-Redeploy after connecting the stores.
+Redeploy after adding these.
 
 ## Regenerating pose images
 

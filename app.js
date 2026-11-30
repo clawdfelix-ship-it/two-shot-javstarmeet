@@ -32,6 +32,9 @@
     suggestPage: $("suggestPage"), sugForm: $("sugForm"), sugFile: $("sugFile"),
     sugPreview: $("sugPreview"), sugDropText: $("sugDropText"), sugName: $("sugName"), sugNote: $("sugNote"),
     sugSubmit: $("sugSubmit"), sugList: $("sugList"), sugCount: $("sugCount"), sugBack: $("sugBack"),
+    adminPage: $("adminPage"), adminLock: $("adminLock"), adminToken: $("adminToken"),
+    adminUnlock: $("adminUnlock"), adminLockMsg: $("adminLockMsg"), adminBody: $("adminBody"),
+    adminTabs: $("adminTabs"), adminList: $("adminList"), adminLockBtn: $("adminLockBtn"), adminBack: $("adminBack"),
     toastWrap: $("toastWrap")
   };
   var steps = Array.prototype.slice.call(document.querySelectorAll(".step"));
@@ -121,7 +124,7 @@
         '<span class="card-check">\u2713</span>' +
         '<span class="card-zoom" role="button" tabindex="0" aria-label="睇大圖">' + ZOOM_SVG + "</span>" +
         '<span class="card-foot">' +
-          '<span class="card-tag">' + label(p.n) + "</span>" +
+          '<span class="card-tag"><em>POSE</em><b>' + pad(p.n) + "</b></span>" +
           '<button class="card-vote" type="button" aria-label="投一票" aria-pressed="false">' + HEART_SVG + "<b>0</b></button>" +
         "</span>";
 
@@ -394,8 +397,8 @@
     if (e.key === "ArrowRight") stepLb(1);
   });
 
-  /* ---- PAGE VIEWS : pick / wishlist / popular / suggest ---- */
-  var VIEWS = ["pick", "wishlist", "popular", "suggest"];
+  /* ---- PAGE VIEWS : pick / wishlist / popular / suggest / admin ---- */
+  var VIEWS = ["pick", "wishlist", "popular", "suggest", "admin"];
   var currentView = "pick";
 
   function showView(view) {
@@ -407,9 +410,11 @@
     el.wishPage.classList.toggle("is-hidden", view !== "wishlist");
     el.popularPage.classList.toggle("is-hidden", view !== "popular");
     el.suggestPage.classList.toggle("is-hidden", view !== "suggest");
+    el.adminPage.classList.toggle("is-hidden", view !== "admin");
     if (view === "wishlist") renderWishPage();
     if (view === "popular") renderPopular();
     if (view === "suggest") { renderSuggestions(); loadSuggestions(); }
+    if (view === "admin") renderAdmin();
     if (view !== "pick") window.scrollTo({ top: 0, behavior: "auto" });
     syncStepper();
   }
@@ -424,6 +429,7 @@
   el.suggestBtn.addEventListener("click", function () { goPage("suggest", "#suggest"); });
   el.popBack.addEventListener("click", function () { showView("pick"); });
   el.sugBack.addEventListener("click", function () { showView("pick"); });
+  el.adminBack.addEventListener("click", function () { showView("pick"); });
 
   function openWishPage() {
     if (!state.count || state.picked.length !== state.count) {
@@ -490,6 +496,7 @@
     if (h === "#wishlist" && state.count && state.picked.length === state.count) return "wishlist";
     if (h === "#popular") return "popular";
     if (h === "#suggest") return "suggest";
+    if (h === "#admin") return "admin";
     return "pick";
   }
 
@@ -758,7 +765,7 @@
         sugItems.unshift(o.d.item);
         renderSuggestions();
         resetSugForm();
-        toast("已提交你嘅建議 \u2713 多謝你！", "gold");
+        toast("已提交你嘅建議 \u2713 待審批後先會公開", "gold");
       } else {
         toast(sugErrMsg(o.d && o.d.error), "warn");
       }
@@ -776,6 +783,190 @@
     if (code === "server_error") return "伺服器出錯，請遲啲再試";
     return "提交失敗，請再試一次";
   }
+
+  /* ============================================================
+     FEATURE 3 · 粉絲建議審批（隱藏頁 #admin · 需要 ADMIN_TOKEN）
+     ============================================================ */
+  var API_ADMIN = "api/admin";
+  var ADMIN_KEY = "javstar_admin_token";
+  var adminToken = "";
+  var adminItems = [];
+  var adminFilter = "pending";
+  var adminBusy = false;
+
+  try { adminToken = localStorage.getItem(ADMIN_KEY) || ""; } catch (e) {}
+
+  var STATUS_TEXT = { pending: "待審批", approved: "已批准", rejected: "已拒絕" };
+
+  function adminHeaders(extra) {
+    var h = { Accept: "application/json" };
+    if (adminToken) h.Authorization = "Bearer " + adminToken;
+    if (extra) Object.keys(extra).forEach(function (k) { h[k] = extra[k]; });
+    return h;
+  }
+
+  function adminMsg(text, isErr) {
+    el.adminLockMsg.textContent = text;
+    el.adminLockMsg.classList.toggle("is-err", !!isErr);
+  }
+
+  function renderAdmin() {
+    var unlocked = !!adminToken;
+    el.adminLock.classList.toggle("is-hidden", unlocked);
+    el.adminBody.classList.toggle("is-hidden", !unlocked);
+    if (unlocked) refreshAdmin();
+  }
+
+  function lockAdmin(msg, isErr) {
+    adminToken = "";
+    el.adminToken.value = "";
+    try { localStorage.removeItem(ADMIN_KEY); } catch (e) {}
+    el.adminLock.classList.remove("is-hidden");
+    el.adminBody.classList.add("is-hidden");
+    adminMsg(msg || "已鎖定，請重新輸入密碼", isErr);
+  }
+
+  function refreshAdmin() {
+    adminMsg("載入緊…", false);
+    loadAdmin().then(function (res) {
+      if (res === true) {
+        renderAdminList();
+        adminMsg("", false);
+      } else {
+        var err = res && res.error;
+        if (err === "unauthorized" || String(err).indexOf("http_401") === 0) {
+          lockAdmin("登入已過期，請重新輸入密碼", true);
+        } else {
+          adminMsg(adminErrMsg(err), true);
+          el.adminLock.classList.remove("is-hidden");
+          el.adminBody.classList.add("is-hidden");
+        }
+      }
+    });
+  }
+
+  function renderAdminList() {
+    var list = adminItems.filter(function (it) {
+      return adminFilter === "all" || (it.status || "pending") === adminFilter;
+    });
+    var counts = { pending: 0, approved: 0, rejected: 0 };
+    adminItems.forEach(function (it) { counts[it.status || "pending"] = (counts[it.status || "pending"] || 0) + 1; });
+    Array.prototype.forEach.call(el.adminTabs.children, function (t) {
+      var f = t.dataset.f;
+      t.classList.toggle("is-on", f === adminFilter);
+      t.textContent = { pending: "待審批", approved: "已批准", rejected: "已拒絕", all: "全部" }[f] +
+        (f === "all" ? " " + adminItems.length : " " + (counts[f] || 0));
+    });
+
+    el.adminList.innerHTML = "";
+    if (!list.length) {
+      var empty = document.createElement("p");
+      empty.className = "sug-empty";
+      empty.textContent = adminFilter === "pending" ? "暫時冇待審批嘅建議" : "呢個分類暫時冇建議";
+      el.adminList.appendChild(empty);
+      return;
+    }
+
+    list.forEach(function (it) {
+      var st = it.status || "pending";
+      var card = document.createElement("div");
+      card.className = "sug-item";
+      card.innerHTML =
+        '<img src="' + it.url + '" loading="lazy" decoding="async" alt="建議參考圖">' +
+        '<div class="sug-item-body">' +
+          "<strong>" + escapeHtml(it.name || "匿名粉絲") + "</strong>" +
+          (it.note ? "<p>" + escapeHtml(it.note) + "</p>" : "") +
+          '<span class="admin-status is-' + st + '">' + STATUS_TEXT[st] + "</span>" +
+          '<div class="admin-actions">' +
+            '<button class="btn btn-ghost btn-mini admin-act is-ok" type="button" data-act="approve">批准</button>' +
+            '<button class="btn btn-ghost btn-mini admin-act is-no" type="button" data-act="reject">拒絕</button>' +
+          "</div>" +
+        "</div>";
+      var acts = card.querySelectorAll(".admin-act");
+      acts[0].addEventListener("click", function () { reviewSuggestion(it.id, "approve", acts); });
+      acts[1].addEventListener("click", function () { reviewSuggestion(it.id, "reject", acts); });
+      el.adminList.appendChild(card);
+    });
+  }
+
+  function loadAdmin() {
+    adminMsg("載入緊…", false);
+    return fetch(API_ADMIN, { headers: adminHeaders() })
+      .then(function (r) {
+        return r.json().then(
+          function (d) { return { status: r.status, d: d }; },
+          function () { return { status: r.status, d: null }; }
+        );
+      })
+      .then(function (o) {
+        if (o.d && o.d.ok && Array.isArray(o.d.items)) {
+          adminItems = o.d.items;
+          adminMsg("", false);
+          return true;
+        }
+        return { error: (o.d && o.d.error) || "http_" + o.status };
+      })
+      .catch(function () { return { error: "network" }; });
+  }
+
+  function adminErrMsg(code) {
+    if (code === "unauthorized" || String(code).indexOf("http_401") === 0) return "密碼唔啱，請再試";
+    if (code === "admin_not_configured") return "未設定 ADMIN_TOKEN（請喺 Vercel 加環境變數）";
+    if (code === "not_configured") return "未連接資料庫，暫時未能審批";
+    if (code === "server_error") return "伺服器出錯，請遲啲再試";
+    return "連線失敗，請檢查網絡後再試";
+  }
+
+  function unlockAdmin() {
+    var t = el.adminToken.value.trim();
+    if (!t) { adminMsg("請輸入管理密碼", true); return; }
+    adminToken = t;
+    adminMsg("驗證緊…", false);
+    loadAdmin().then(function (res) {
+      if (res === true) {
+        try { localStorage.setItem(ADMIN_KEY, adminToken); } catch (e) {}
+        el.adminLock.classList.add("is-hidden");
+        el.adminBody.classList.remove("is-hidden");
+        renderAdminList();
+        adminMsg("", false);
+      } else {
+        adminToken = "";
+        adminMsg(adminErrMsg(res && res.error), true);
+      }
+    });
+  }
+
+  function reviewSuggestion(id, action, btns) {
+    if (adminBusy) return;
+    adminBusy = true;
+    btns.forEach(function (b) { b.disabled = true; });
+    fetch(API_ADMIN, {
+      method: "POST",
+      headers: adminHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ id: id, action: action })
+    }).then(function (r) { return r.json().then(function (d) { return { status: r.status, d: d }; }); })
+      .then(function (o) {
+        if (o.d && o.d.ok && o.d.item) {
+          adminItems = adminItems.map(function (it) { return it.id === o.d.item.id ? o.d.item : it; });
+          renderAdminList();
+          toast(action === "approve" ? "已批准 \u2713 會公開展示" : "已拒絕", "gold");
+        } else if (o.status === 401) {
+          lockAdmin("登入已過期，請重新輸入密碼", true);
+        } else {
+          renderAdminList();
+          toast(adminErrMsg(o.d && o.d.error), "warn");
+        }
+      })
+      .catch(function () { renderAdminList(); toast("連線失敗，請再試", "warn"); })
+      .then(function () { adminBusy = false; });
+  }
+
+  el.adminUnlock.addEventListener("click", unlockAdmin);
+  el.adminToken.addEventListener("keydown", function (e) { if (e.key === "Enter") unlockAdmin(); });
+  el.adminLockBtn.addEventListener("click", function () { lockAdmin(); });
+  Array.prototype.forEach.call(el.adminTabs.children, function (t) {
+    t.addEventListener("click", function () { adminFilter = t.dataset.f; renderAdminList(); });
+  });
 
   /* ---- boot ---- */
   load();
