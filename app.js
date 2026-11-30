@@ -39,6 +39,8 @@
     adminPage: $("adminPage"), adminLock: $("adminLock"), adminToken: $("adminToken"),
     adminUnlock: $("adminUnlock"), adminLockMsg: $("adminLockMsg"), adminBody: $("adminBody"),
     adminTabs: $("adminTabs"), adminList: $("adminList"), adminLockBtn: $("adminLockBtn"), adminBack: $("adminBack"),
+    rvLink: $("rvLink"), rvLinkCopy: $("rvLinkCopy"), alGrid: $("alGrid"), alNum: $("alNum"),
+    alAll: $("alAll"), alNone: $("alNone"), alReset: $("alReset"), alSave: $("alSave"),
     wpNote: $("wpNote"), anyCard: null, customAddCard: null,
     customModal: $("customModal"), cmClose: $("cmClose"), cmDrop: $("cmDrop"), cmFile: $("cmFile"),
     cmPreview: $("cmPreview"), cmDropText: $("cmDropText"), cmNote: $("cmNote"),
@@ -60,6 +62,14 @@
     if (isAny(n)) return '<span class="pose-any-art" aria-hidden="true">?</span>';
     var p = pose(n);
     return '<img src="' + (full ? p.full : p.thumb) + '" loading="lazy" decoding="async" alt="' + label(n) + '">';
+  }
+
+  /* ---- 動作開放清單（女優審批）：allowedSet = null 表示未設限制＝全部開放 ---- */
+  var API_ALLOWED = "api/allowed";
+  var allowedSet = null;
+  function isAllowed(n) { return allowedSet === null || allowedSet.indexOf(n) !== -1; }
+  function visPoses() {
+    return POSES.filter(function (p) { return isAllowed(p.n); });
   }
 
   /* ---- 自訂動作：state.custom 係「相片庫」，state.picked 用 CUSTOM_N 引用佢 ---- */
@@ -176,8 +186,10 @@
   }
 
   /* ---- STEP 1 : quantity ---- */
-  function buildChips() {
-    for (var i = 1; i <= MAX_QTY; i++) {
+  function buildChips(max) {
+    max = Math.max(1, Math.min(MAX_QTY, max || MAX_QTY));
+    el.qtyChips.innerHTML = "";
+    for (var i = 1; i <= max; i++) {
       var b = document.createElement("button");
       b.type = "button";
       b.className = "chip";
@@ -227,7 +239,7 @@
     var cards = [];
     cards.push(buildAnyCard());
     cards.push(buildCustomAddCard());
-    POSES.forEach(function (p) {
+    visPoses().forEach(function (p) {
       var card = document.createElement("div");
       card.className = "card";
       card.dataset.n = p.n;
@@ -467,14 +479,16 @@
     void ov.offsetWidth;                 // 強制 reflow，令動畫重新開始
     ov.classList.add("phase-charge");
 
+    var spinList = visPoses();
     var spinTimer = setInterval(function () {
-      el.gachaImg.src = POSES[Math.floor(Math.random() * TOTAL)].thumb;
+      if (!spinList.length) return;
+      el.gachaImg.src = spinList[Math.floor(Math.random() * spinList.length)].thumb;
     }, 70);
 
     setTimeout(function () {
       clearInterval(spinTimer);
 
-      var pool = POSES.filter(function (p) { return !isPicked(p.n); });
+      var pool = visPoses().filter(function (p) { return !isPicked(p.n); });
       if (!pool.length) { spinning = false; finishGacha(null); return; }
       var win = pool[Math.floor(Math.random() * pool.length)];
       lastWin = win.n;
@@ -554,7 +568,13 @@
   function closeLightbox() { el.lightbox.classList.remove("is-open"); document.body.classList.remove("no-scroll"); }
   function stepLb(d) {
     if (lbCurrent === LIGHTBOX_CUSTOM) return;
-    lbCurrent = ((lbCurrent - 1 + d + TOTAL) % TOTAL) + 1;
+    var vis = visPoses();
+    if (!vis.length) return;
+    var idx = -1;
+    for (var i = 0; i < vis.length; i++) { if (vis[i].n === lbCurrent) { idx = i; break; } }
+    if (idx === -1) idx = 0;
+    idx = (idx + d + vis.length) % vis.length;
+    lbCurrent = vis[idx].n;
     el.lbImg.src = pose(lbCurrent).full;
     el.lbCap.textContent = label(lbCurrent);
   }
@@ -1195,6 +1215,7 @@
     loadAdmin().then(function (res) {
       if (res === true) {
         renderAdminList();
+        loadAllowAdmin();
         adminMsg("", false);
       } else {
         var err = res && res.error;
@@ -1292,6 +1313,7 @@
         el.adminLock.classList.add("is-hidden");
         el.adminBody.classList.remove("is-hidden");
         renderAdminList();
+        loadAllowAdmin();
         adminMsg("", false);
       } else {
         adminToken = "";
@@ -1332,6 +1354,122 @@
     t.addEventListener("click", function () { adminFilter = t.dataset.f; renderAdminList(); });
   });
 
+  /* ---- 動作開放（女優審批）：後台可即時開／關，並複製女優連結 ---- */
+  var alSet = null;          // null = 未設限制＝全部開放
+  var alBusy = false;
+
+  function isAlOpen(n) { return alSet === null || alSet.indexOf(n) !== -1; }
+  function alList() {
+    return POSES.filter(function (p) { return isAlOpen(p.n); })
+      .map(function (p) { return p.n; });
+  }
+  function paintAlNum() {
+    if (!el.alNum) return;
+    el.alNum.textContent = "已開放 " + alList().length + " / " + TOTAL + " 個動作" +
+      (alSet === null ? "（未設限制，全部開放）" : "");
+  }
+  function renderAlGrid() {
+    if (!el.alGrid) return;
+    el.alGrid.innerHTML = "";
+    var frag = document.createDocumentFragment();
+    POSES.forEach(function (p) {
+      var on = isAlOpen(p.n);
+      var c = document.createElement("button");
+      c.type = "button";
+      c.className = "al-card" + (on ? " is-on" : "");
+      c.dataset.n = p.n;
+      c.setAttribute("aria-pressed", on ? "true" : "false");
+      c.setAttribute("aria-label", "POSE " + pad(p.n));
+      c.innerHTML =
+        '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="POSE ' + pad(p.n) + '">' +
+        '<span class="al-check">\u2713</span>' +
+        '<span class="al-tag">' + pad(p.n) + "</span>";
+      c.addEventListener("click", function () { alToggle(parseInt(this.dataset.n, 10)); });
+      frag.appendChild(c);
+    });
+    el.alGrid.appendChild(frag);
+    paintAlNum();
+  }
+  function alToggle(n) {
+    var cur = alList();
+    var i = cur.indexOf(n);
+    if (i === -1) cur.push(n); else cur.splice(i, 1);
+    cur.sort(function (a, b) { return a - b; });
+    alSet = cur;
+    var c = el.alGrid.querySelector('.al-card[data-n="' + n + '"]');
+    if (c) {
+      c.classList.toggle("is-on", isAlOpen(n));
+      c.setAttribute("aria-pressed", isAlOpen(n) ? "true" : "false");
+    }
+    paintAlNum();
+  }
+
+  function loadAllowAdmin() {
+    fetch(API_ALLOWED + "?link=1", { headers: adminHeaders() })
+      .then(function (r) { return r.json().then(function (d) { return { status: r.status, d: d }; }); })
+      .then(function (o) {
+        if (o.d && o.d.ok) {
+          alSet = Array.isArray(o.d.allowed) ? o.d.allowed.slice() : null;
+          if (el.rvLink) el.rvLink.value = o.d.link || "";
+          renderAlGrid();
+        } else if (o.status === 401) {
+          lockAdmin("登入已過期，請重新輸入密碼", true);
+        } else if (o.status === 503) {
+          if (el.alNum) el.alNum.textContent = "未連接資料庫，暫時未能設定";
+        }
+      })
+      .catch(function () {});
+  }
+
+  function saveAl(payload, okMsg) {
+    if (alBusy) return;
+    alBusy = true;
+    if (el.alSave) el.alSave.disabled = true;
+    fetch(API_ALLOWED, {
+      method: "POST",
+      headers: adminHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(payload)
+    }).then(function (r) { return r.json().then(function (d) { return { status: r.status, d: d }; }); })
+      .then(function (o) {
+        if (o.d && o.d.ok) {
+          alSet = Array.isArray(o.d.allowed) ? o.d.allowed.slice() : null;
+          renderAlGrid();
+          applyAllowed(alSet);
+          toast(okMsg, "gold");
+        } else if (o.status === 401) {
+          lockAdmin("登入已過期，請重新輸入密碼", true);
+        } else if (o.status === 503) {
+          toast("未連接資料庫，暫時未能儲存", "warn");
+        } else if (o.d && o.d.error === "bad_list") {
+          toast("至少要開放 1 個動作", "warn");
+        } else {
+          toast("儲存失敗，請再試", "warn");
+        }
+      })
+      .catch(function () { toast("連線失敗，請再試", "warn"); })
+      .then(function () { alBusy = false; if (el.alSave) el.alSave.disabled = false; });
+  }
+
+  if (el.alAll) el.alAll.addEventListener("click", function () { alSet = null; renderAlGrid(); });
+  if (el.alNone) el.alNone.addEventListener("click", function () { alSet = []; renderAlGrid(); });
+  if (el.alReset) el.alReset.addEventListener("click", function () { saveAl({ reset: true }, "已重設：全部動作開放 \u2713"); });
+  if (el.alSave) el.alSave.addEventListener("click", function () {
+    var list = alList();
+    if (!list.length) { toast("至少要開放 1 個動作", "warn"); return; }
+    saveAl({ allowed: list }, "已儲存 \u2713 揀相頁已更新");
+  });
+  if (el.rvLinkCopy) el.rvLinkCopy.addEventListener("click", function () {
+    var v = el.rvLink ? el.rvLink.value : "";
+    if (!v) { toast("未設定女優連結（請喺 Vercel 加 REVIEW_TOKEN）", "warn"); return; }
+    var done = function () { toast("已複製女優連結 \u2713", "gold"); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(v).then(done, function () { el.rvLink.select(); });
+    } else {
+      el.rvLink.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+    }
+  });
+
   /* ============================================================
      圖片保護 · 禁止右鍵另存 / 拖曳 / 長按下載
      ============================================================ */
@@ -1345,6 +1483,61 @@
   document.addEventListener("dragstart", function (e) {
     if (e.target && e.target.tagName === "IMG") e.preventDefault();
   }, false);
+
+  /* ============================================================
+     動作開放清單（女優審批）· 套用到揀相頁
+     ============================================================ */
+  function rebuildGrid() {
+    el.poseGrid.innerHTML = "";
+    el.anyCard = null;
+    el.customAddCard = null;
+    buildGrid();
+    renderCustomGrid();
+    visPoses().forEach(function (p) { paintCard(p.n); });
+    paintAnyCard();
+    paintCustomCards();
+  }
+
+  function applyAllowed(list) {
+    allowedSet = Array.isArray(list) ? list.slice() : null;
+
+    /* 已揀但已經唔再開放嘅動作，要移出 Wishlist（自訂／女優隨意唔受影響） */
+    var keep = state.picked.filter(function (it) {
+      return isCustom(it.n) || isAny(it.n) || isAllowed(it.n);
+    });
+    if (keep.length !== state.picked.length) {
+      state.picked.forEach(function (it) {
+        if (keep.indexOf(it) === -1) delete state.shot[it.k];
+      });
+      state.picked = keep;
+    }
+
+    var maxN = Math.min(MAX_QTY, visPoses().length);
+    if (state.count > maxN) {
+      state.count = maxN;
+      if (state.picked.length > maxN) {
+        state.picked.slice(maxN).forEach(function (it) { delete state.shot[it.k]; });
+        state.picked = state.picked.slice(0, maxN);
+      }
+    }
+    buildChips(maxN);
+    Array.prototype.forEach.call(el.qtyChips.children, function (c) {
+      c.classList.toggle("is-on", parseInt(c.dataset.q, 10) === state.count);
+    });
+    el.startBtn.disabled = !state.count;
+    el.qtyHint.textContent = state.count ? ("已選 " + state.count + " 張") : "先揀一個數量";
+
+    rebuildGrid();
+    syncAll();
+    save();
+  }
+
+  function loadAllowed() {
+    fetch(API_ALLOWED)
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (d && d.ok) applyAllowed(d.allowed); })
+      .catch(function () {});
+  }
 
   /* ---- boot ---- */
   load();
@@ -1364,6 +1557,7 @@
   syncAll();
   paintAllVotes();
   refreshVotes();
+  loadAllowed();
 
   var bootView = viewFromHash();
   if (bootView !== "pick") showView(bootView);

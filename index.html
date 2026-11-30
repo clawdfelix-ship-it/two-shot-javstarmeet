@@ -163,9 +163,9 @@
     <!-- ADMIN · 審批（隱藏頁，網址 #admin） -->
     <section class="wish-page is-hidden" id="adminPage">
       <div class="wish-page-head">
-        <p class="kicker">ADMIN · REVIEW</p>
-        <h2>粉絲建議 · 審批</h2>
-        <p class="lead">只有「已批准」嘅建議會公開展示。</p>
+        <p class="kicker">ADMIN</p>
+        <h2>後台管理</h2>
+        <p class="lead">控制動作開放，同審批粉絲建議。</p>
       </div>
 
       <div class="admin-lock" id="adminLock">
@@ -175,6 +175,23 @@
       </div>
 
       <div class="admin-body is-hidden" id="adminBody">
+        <div class="admin-block">
+          <h3 class="admin-sub">動作開放 · 女優審批</h3>
+          <p class="admin-hint">未開放嘅動作，客人喺揀相頁完全睇唔到。女優可以用下面條連結自己剔，俾佢條連結就得。</p>
+          <div class="admin-linkrow">
+            <input class="sug-input" id="rvLink" type="text" readonly placeholder="女優審批連結（需先設定 REVIEW_TOKEN）" />
+            <button class="btn btn-ghost btn-mini" id="rvLinkCopy" type="button">複製連結</button>
+          </div>
+          <div class="admin-posetools">
+            <span class="admin-count" id="alNum">—</span>
+            <button class="btn btn-ghost btn-mini" id="alAll" type="button">全開</button>
+            <button class="btn btn-ghost btn-mini" id="alNone" type="button">全關</button>
+            <button class="btn btn-ghost btn-mini" id="alReset" type="button">重設</button>
+            <button class="btn btn-primary btn-mini" id="alSave" type="button">儲存</button>
+          </div>
+          <div class="admin-poses" id="alGrid"></div>
+        </div>
+
         <div class="admin-bar">
           <div class="admin-tabs" id="adminTabs">
             <button class="admin-tab is-on" data-f="pending" type="button">待審批</button>
