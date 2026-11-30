@@ -27,6 +27,11 @@
     lightbox: $("lightbox"), lbImg: $("lbImg"), lbCap: $("lbCap"), lbPrev: $("lbPrev"), lbNext: $("lbNext"), lbClose: $("lbClose"),
     wishPage: $("wishPage"), wpGrid: $("wpGrid"), wpCount: $("wpCount"),
     wpBack: $("wpBack"), wpCopy: $("wpCopy"), wpConfirm: $("wpConfirm"),
+    popularBtn: $("popularBtn"), suggestBtn: $("suggestBtn"),
+    popularPage: $("popularPage"), popGrid: $("popGrid"), popTotal: $("popTotal"), popBack: $("popBack"),
+    suggestPage: $("suggestPage"), sugForm: $("sugForm"), sugFile: $("sugFile"),
+    sugPreview: $("sugPreview"), sugDropText: $("sugDropText"), sugName: $("sugName"), sugNote: $("sugNote"),
+    sugSubmit: $("sugSubmit"), sugList: $("sugList"), sugCount: $("sugCount"), sugBack: $("sugBack"),
     toastWrap: $("toastWrap")
   };
   var steps = Array.prototype.slice.call(document.querySelectorAll(".step"));
@@ -100,6 +105,7 @@
 
   /* ---- STEP 2 : pose grid ---- */
   var ZOOM_SVG = '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>';
+  var HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 4.6 13a4.9 4.9 0 0 1 7-6.9l.4.4.4-.4a4.9 4.9 0 0 1 7 6.9Z"/></svg>';
 
   function buildGrid() {
     var frag = document.createDocumentFragment();
@@ -114,7 +120,10 @@
         '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="' + label(p.n) + '">' +
         '<span class="card-check">\u2713</span>' +
         '<span class="card-zoom" role="button" tabindex="0" aria-label="睇大圖">' + ZOOM_SVG + "</span>" +
-        '<span class="card-tag">' + label(p.n) + "</span>";
+        '<span class="card-foot">' +
+          '<span class="card-tag">' + label(p.n) + "</span>" +
+          '<button class="card-vote" type="button" aria-label="投一票" aria-pressed="false">' + HEART_SVG + "<b>0</b></button>" +
+        "</span>";
 
       card.addEventListener("click", function () { togglePick(p.n); });
       card.addEventListener("keydown", function (e) {
@@ -125,6 +134,9 @@
       zoom.addEventListener("keydown", function (e) {
         if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); e.preventDefault(); openLightbox(p.n); }
       });
+      var voteBtn = card.querySelector(".card-vote");
+      voteBtn.addEventListener("click", function (e) { e.stopPropagation(); castVote(p.n); });
+      voteBtn.addEventListener("keydown", function (e) { e.stopPropagation(); });
       frag.appendChild(card);
     });
     el.poseGrid.appendChild(frag);
@@ -382,20 +394,36 @@
     if (e.key === "ArrowRight") stepLb(1);
   });
 
-  /* ---- WISHLIST PAGE (step 3) ---- */
+  /* ---- PAGE VIEWS : pick / wishlist / popular / suggest ---- */
+  var VIEWS = ["pick", "wishlist", "popular", "suggest"];
   var currentView = "pick";
 
   function showView(view) {
+    if (VIEWS.indexOf(view) === -1) view = "pick";
     currentView = view;
-    var onWish = view === "wishlist";
-    document.body.classList.toggle("view-wishlist", onWish);
-    el.wishPage.classList.toggle("is-hidden", !onWish);
-    if (onWish) {
-      renderWishPage();
-      window.scrollTo({ top: 0, behavior: "auto" });
-    }
+    VIEWS.forEach(function (v) {
+      document.body.classList.toggle("view-" + v, v === view && v !== "pick");
+    });
+    el.wishPage.classList.toggle("is-hidden", view !== "wishlist");
+    el.popularPage.classList.toggle("is-hidden", view !== "popular");
+    el.suggestPage.classList.toggle("is-hidden", view !== "suggest");
+    if (view === "wishlist") renderWishPage();
+    if (view === "popular") renderPopular();
+    if (view === "suggest") { renderSuggestions(); loadSuggestions(); }
+    if (view !== "pick") window.scrollTo({ top: 0, behavior: "auto" });
     syncStepper();
   }
+
+  function goPage(view, hash) {
+    closeDrawer();
+    showView(view);
+    if (hash && location.hash !== hash) history.pushState({ view: view }, "", hash);
+  }
+
+  el.popularBtn.addEventListener("click", function () { goPage("popular", "#popular"); });
+  el.suggestBtn.addEventListener("click", function () { goPage("suggest", "#suggest"); });
+  el.popBack.addEventListener("click", function () { showView("pick"); });
+  el.sugBack.addEventListener("click", function () { showView("pick"); });
 
   function openWishPage() {
     if (!state.count || state.picked.length !== state.count) {
@@ -453,7 +481,21 @@
   });
 
   window.addEventListener("popstate", function (e) {
-    showView(e.state && e.state.view === "wishlist" ? "wishlist" : "pick");
+    var v = e.state && e.state.view;
+    showView(VIEWS.indexOf(v) !== -1 ? v : "pick");
+  });
+
+  function viewFromHash() {
+    var h = location.hash;
+    if (h === "#wishlist" && state.count && state.picked.length === state.count) return "wishlist";
+    if (h === "#popular") return "popular";
+    if (h === "#suggest") return "suggest";
+    return "pick";
+  }
+
+  window.addEventListener("hashchange", function () {
+    var v = viewFromHash();
+    if (v !== currentView) showView(v);
   });
 
   el.wpCopy.addEventListener("click", function () {
@@ -483,8 +525,261 @@
     ta.remove();
   }
 
+  /* ============================================================
+     FEATURE 1 · 人氣投票 ♥（Vercel Function + Upstash Redis）
+     ============================================================ */
+  var API_VOTES = "api/votes";
+  var VOTE_KEY = "javstar_votes_v1";
+  var vote = { counts: {}, mine: {} };
+
+  function loadVoteLocal() {
+    try {
+      var s = JSON.parse(localStorage.getItem(VOTE_KEY) || "null");
+      if (s && typeof s === "object") {
+        vote.mine = s.mine && typeof s.mine === "object" ? s.mine : {};
+        vote.counts = s.counts && typeof s.counts === "object" ? s.counts : {};
+      }
+    } catch (e) {}
+  }
+  function saveVoteLocal() {
+    try { localStorage.setItem(VOTE_KEY, JSON.stringify(vote)); } catch (e) {}
+  }
+  function votesOf(n) { return Number(vote.counts[n]) || 0; }
+
+  function paintVote(n) {
+    var c = cardOf(n);
+    if (!c) return;
+    var b = c.querySelector(".card-vote");
+    if (!b) return;
+    b.classList.toggle("is-on", !!vote.mine[n]);
+    b.setAttribute("aria-pressed", vote.mine[n] ? "true" : "false");
+    b.querySelector("b").textContent = votesOf(n);
+  }
+  function paintAllVotes() {
+    POSES.forEach(function (p) { paintVote(p.n); });
+    renderPopular();
+  }
+
+  function castVote(n) {
+    var up = !vote.mine[n];
+    if (up) vote.mine[n] = true; else delete vote.mine[n];
+    vote.counts[n] = Math.max(0, votesOf(n) + (up ? 1 : -1));
+    saveVoteLocal();
+    paintVote(n);
+    renderPopular();
+
+    fetch(API_VOTES, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ n: n, action: up ? "up" : "down" })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d && d.ok && typeof d.count === "number") {
+        vote.counts[n] = d.count;
+        saveVoteLocal();
+        paintVote(n);
+        renderPopular();
+      } else if (d && d.error) {
+        toast(d.error === "votes_not_configured" ? "投票功能仲未開放（未連接資料庫）" : "投票失敗，請再試一次", "warn");
+      }
+    }).catch(function () {
+      toast("投票未能同步到伺服器，已先記錄喺本機", "warn");
+    });
+  }
+
+  function refreshVotes() {
+    fetch(API_VOTES, { headers: { Accept: "application/json" } })
+      .then(function (r) { if (!r.ok) throw new Error("http_" + r.status); return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok || !d.votes) return;
+        Object.keys(d.votes).forEach(function (k) { vote.counts[k] = Number(d.votes[k]) || 0; });
+        saveVoteLocal();
+        paintAllVotes();
+      })
+      .catch(function () {});
+  }
+
+  function renderPopular() {
+    if (!el.popGrid) return;
+    var ranked = POSES.map(function (p) { return { n: p.n, c: votesOf(p.n) }; })
+      .sort(function (a, b) { return b.c - a.c || a.n - b.n; })
+      .slice(0, 12);
+    el.popTotal.textContent = POSES.reduce(function (sum, p) { return sum + votesOf(p.n); }, 0);
+
+    el.popGrid.innerHTML = "";
+    if (!ranked.length || !ranked.some(function (r) { return r.c > 0; })) {
+      var empty = document.createElement("p");
+      empty.className = "rank-empty";
+      empty.textContent = "仲未有人投票 · 撳吓卡片上嘅 ♥ 支持下啦";
+      el.popGrid.appendChild(empty);
+      return;
+    }
+
+    ranked.forEach(function (r, i) {
+      var p = pose(r.n);
+      var card = document.createElement("div");
+      card.className = "rank-card" + (i === 0 ? " is-top" : "");
+      card.dataset.n = r.n;
+      card.setAttribute("role", "button");
+      card.setAttribute("tabindex", "0");
+      card.innerHTML =
+        '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="' + label(r.n) + '">' +
+        '<span class="rank-badge">' + (i + 1) + "</span>" +
+        '<div class="rank-foot">' +
+          '<span class="rank-num">' + label(r.n) + "</span>" +
+          '<button class="card-vote' + (vote.mine[r.n] ? " is-on" : "") + '" type="button" aria-label="投一票">' +
+            HEART_SVG + "<b>" + r.c + "</b></button>" +
+        "</div>";
+      card.addEventListener("click", function () { openLightbox(r.n); });
+      card.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openLightbox(r.n); }
+      });
+      var vb = card.querySelector(".card-vote");
+      vb.addEventListener("click", function (e) { e.stopPropagation(); castVote(r.n); });
+      vb.addEventListener("keydown", function (e) { e.stopPropagation(); });
+      el.popGrid.appendChild(card);
+    });
+  }
+
+  /* ============================================================
+     FEATURE 2 · 粉絲建議（Vercel Blob + Redis）
+     ============================================================ */
+  var API_SUGGEST = "api/suggest";
+  var sugItems = [];
+  var sugLoaded = false;
+  var sugBusy = false;
+  var sugPreviewUrl = "";
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function renderSuggestions() {
+    el.sugCount.textContent = sugItems.length + " 個";
+    el.sugList.innerHTML = "";
+    if (!sugItems.length) {
+      var empty = document.createElement("p");
+      empty.className = "sug-empty";
+      empty.textContent = "仲未有建議 · 快啲上傳你嘅參考動作啦";
+      el.sugList.appendChild(empty);
+      return;
+    }
+    sugItems.forEach(function (it) {
+      var card = document.createElement("div");
+      card.className = "sug-item";
+      card.innerHTML =
+        '<img src="' + it.url + '" loading="lazy" decoding="async" alt="粉絲建議參考圖">' +
+        '<div class="sug-item-body">' +
+          "<strong>" + escapeHtml(it.name || "匿名粉絲") + "</strong>" +
+          (it.note ? "<p>" + escapeHtml(it.note) + "</p>" : "") +
+        "</div>";
+      el.sugList.appendChild(card);
+    });
+  }
+
+  function loadSuggestions() {
+    if (sugLoaded) return;
+    sugLoaded = true;
+    fetch(API_SUGGEST, { headers: { Accept: "application/json" } })
+      .then(function (r) { if (!r.ok) throw new Error("http_" + r.status); return r.json(); })
+      .then(function (d) { if (d && d.ok && Array.isArray(d.items)) { sugItems = d.items; renderSuggestions(); } })
+      .catch(function () { sugLoaded = false; });
+  }
+
+  function compressImage(file) {
+    return new Promise(function (resolve, reject) {
+      var img = document.createElement("img");
+      var url = URL.createObjectURL(file);
+      img.onload = function () {
+        try {
+          var w = img.naturalWidth || img.width;
+          var h = img.naturalHeight || img.height;
+          var scale = Math.min(1, 1080 / Math.max(w, h));
+          var cv = document.createElement("canvas");
+          cv.width = Math.max(1, Math.round(w * scale));
+          cv.height = Math.max(1, Math.round(h * scale));
+          cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+          URL.revokeObjectURL(url);
+          resolve(cv.toDataURL("image/jpeg", 0.82));
+        } catch (e) { URL.revokeObjectURL(url); reject(e); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("load_failed")); };
+      img.src = url;
+    });
+  }
+
+  function setSugBusy(on, label) {
+    sugBusy = on;
+    el.sugSubmit.disabled = on;
+    el.sugSubmit.textContent = on ? (label || "處理中…") : "提交建議";
+  }
+
+  function resetSugForm() {
+    el.sugForm.reset();
+    el.sugPreview.classList.remove("has-img");
+    el.sugPreview.style.backgroundImage = "";
+    if (sugPreviewUrl) { URL.revokeObjectURL(sugPreviewUrl); sugPreviewUrl = ""; }
+    el.sugDropText.querySelector("b").textContent = "撳呢度上傳參考圖";
+    el.sugDropText.querySelector("small").textContent = "JPG / PNG / WEBP · 會自動壓縮";
+  }
+
+  el.sugFile.addEventListener("change", function () {
+    var f = el.sugFile.files && el.sugFile.files[0];
+    if (!f) return;
+    if (sugPreviewUrl) URL.revokeObjectURL(sugPreviewUrl);
+    sugPreviewUrl = URL.createObjectURL(f);
+    el.sugPreview.style.backgroundImage = 'url("' + sugPreviewUrl + '")';
+    el.sugPreview.classList.add("has-img");
+    el.sugDropText.querySelector("b").textContent = "已揀：" + f.name;
+    el.sugDropText.querySelector("small").textContent = "可以再撳一次換圖";
+  });
+
+  el.sugForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (sugBusy) return;
+    var f = el.sugFile.files && el.sugFile.files[0];
+    if (!f) { toast("請先揀一張參考圖", "warn"); return; }
+    if (f.type && f.type.indexOf("image/") !== 0) { toast("只可以上傳圖片檔", "warn"); return; }
+    if (f.size > 12 * 1024 * 1024) { toast("圖片太大（上限 12MB）", "warn"); return; }
+
+    setSugBusy(true, "處理緊圖片…");
+    compressImage(f).then(function (dataUrl) {
+      setSugBusy(true, "上傳中…");
+      return fetch(API_SUGGEST, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: dataUrl, name: el.sugName.value, note: el.sugNote.value })
+      });
+    }).then(function (r) {
+      return r.json().then(function (d) { return { status: r.status, d: d }; });
+    }).then(function (o) {
+      if (o.d && o.d.ok && o.d.item) {
+        sugItems.unshift(o.d.item);
+        renderSuggestions();
+        resetSugForm();
+        toast("已提交你嘅建議 \u2713 多謝你！", "gold");
+      } else {
+        toast(sugErrMsg(o.d && o.d.error), "warn");
+      }
+    }).catch(function () {
+      toast("提交失敗，請檢查網絡後再試", "warn");
+    }).then(function () {
+      setSugBusy(false);
+    });
+  });
+
+  function sugErrMsg(code) {
+    if (code === "upload_not_configured" || code === "not_configured") return "上傳功能仲未開放（未連接儲存服務）";
+    if (code === "image_too_large") return "圖片太大，請揀張細啲嘅圖";
+    if (code === "bad_image") return "圖片格式唔支援，請用 JPG / PNG / WEBP";
+    if (code === "server_error") return "伺服器出錯，請遲啲再試";
+    return "提交失敗，請再試一次";
+  }
+
   /* ---- boot ---- */
   load();
+  loadVoteLocal();
   buildChips();
   buildGrid();
   if (state.count) {
@@ -497,8 +792,9 @@
   }
   POSES.forEach(function (p) { if (isPicked(p.n)) paintCard(p.n); });
   syncAll();
+  paintAllVotes();
+  refreshVotes();
 
-  if (location.hash === "#wishlist" && state.count && state.picked.length === state.count) {
-    showView("wishlist");
-  }
+  var bootView = viewFromHash();
+  if (bootView !== "pick") showView(bootView);
 })();

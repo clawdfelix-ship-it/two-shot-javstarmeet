@@ -22,11 +22,21 @@
         <small>PHOTO POSE PICKER</small>
       </span>
     </div>
-    <button class="wish-btn" id="wishBtn" type="button" aria-label="打開 Wishlist">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 4.6 13a4.9 4.9 0 0 1 7-6.9l.4.4.4-.4a4.9 4.9 0 0 1 7 6.9Z"/></svg>
-      <span>WISHLIST</span>
-      <b id="wishCount">0</b>
-    </button>
+    <div class="topbar-actions">
+      <button class="pill-btn" id="popularBtn" type="button" aria-label="睇人氣榜">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 4.6 13a4.9 4.9 0 0 1 7-6.9l.4.4.4-.4a4.9 4.9 0 0 1 7 6.9Z"/></svg>
+        <span>人氣榜</span>
+      </button>
+      <button class="pill-btn" id="suggestBtn" type="button" aria-label="粉絲建議">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span>粉絲建議</span>
+      </button>
+      <button class="wish-btn" id="wishBtn" type="button" aria-label="打開 Wishlist">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 4.6 13a4.9 4.9 0 0 1 7-6.9l.4.4.4-.4a4.9 4.9 0 0 1 7 6.9Z"/></svg>
+        <span>WISHLIST</span>
+        <b id="wishCount">0</b>
+      </button>
+    </div>
   </header>
 
   <main>
@@ -91,6 +101,54 @@
         <button class="btn btn-ghost" id="wpBack" type="button">返回修改</button>
         <button class="btn btn-ghost" id="wpCopy" type="button">複製清單</button>
         <button class="btn btn-primary" id="wpConfirm" type="button">確認清單</button>
+      </div>
+    </section>
+
+    <!-- POPULARITY LEADERBOARD -->
+    <section class="wish-page is-hidden" id="popularPage">
+      <div class="wish-page-head">
+        <p class="kicker">MOST LOVED POSES</p>
+        <h2>人氣榜 · 粉絲最愛</h2>
+        <p class="lead">最多人撳 ♥ 嘅動作排喺前面。全站共 <em id="popTotal">0</em> 個喜愛。</p>
+      </div>
+      <div class="wish-page-grid rank-grid" id="popGrid"></div>
+      <div class="wish-page-actions">
+        <button class="btn btn-ghost" id="popBack" type="button">返去揀動作</button>
+      </div>
+    </section>
+
+    <!-- FAN SUGGESTIONS -->
+    <section class="wish-page is-hidden" id="suggestPage">
+      <div class="wish-page-head">
+        <p class="kicker">FAN SUGGESTIONS</p>
+        <h2>粉絲建議 · 上傳參考動作</h2>
+        <p class="lead">見到有咩動作想偶像同你一齊擺？上傳參考圖，再寫低備註交俾我哋參考。</p>
+      </div>
+
+      <form class="sug-form" id="sugForm" novalidate>
+        <label class="sug-drop" id="sugDrop">
+          <input type="file" id="sugFile" accept="image/*" hidden />
+          <span class="sug-preview" id="sugPreview" aria-hidden="true"></span>
+          <span class="sug-drop-text" id="sugDropText">
+            <b>撳呢度上傳參考圖</b>
+            <small>JPG / PNG / WEBP · 會自動壓縮</small>
+          </span>
+        </label>
+        <div class="sug-fields">
+          <input class="sug-input" id="sugName" type="text" maxlength="40" placeholder="你嘅名（可留空）" />
+          <textarea class="sug-note" id="sugNote" maxlength="300" placeholder="想建議咩動作？（例如：比心心、併肩、背後抱…）"></textarea>
+          <button class="btn btn-primary" id="sugSubmit" type="submit">提交建議</button>
+        </div>
+      </form>
+
+      <div class="sug-list-head">
+        <h3>大家嘅建議</h3>
+        <span class="hint" id="sugCount">0 個</span>
+      </div>
+      <div class="sug-list" id="sugList"></div>
+
+      <div class="wish-page-actions">
+        <button class="btn btn-ghost" id="sugBack" type="button">返去揀動作</button>
       </div>
     </section>
   </main>

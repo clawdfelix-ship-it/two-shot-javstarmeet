@@ -1,0 +1,9 @@
+{
+  "name": "two-shot-javstarmeet",
+  "version": "1.1.0",
+  "private": true,
+  "description": "JAVStarMeet · 合照動作挑選 — 抽卡 · 人氣投票 · 粉絲建議",
+  "dependencies": {
+    "@vercel/blob": "^2.9.0"
+  }
+}
