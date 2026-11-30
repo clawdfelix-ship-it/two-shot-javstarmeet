@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-HK">
+<html lang="ja">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>JAVStarMeet · 動作審批</title>
+  <title>JAVStarMeet · ポーズ審査（動作審批）</title>
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#08080a" />
   <link rel="stylesheet" href="styles.css" />
@@ -55,6 +55,25 @@
       border-top: 1px solid var(--line);
     }
     .rv-foot .rv-saved { margin-right: auto; font-size: 12.5px; color: var(--muted); }
+
+    /* ---- 日文為主 · 中文為副（雙語）---- */
+    .zh { color: var(--muted-2); font-weight: 400; }
+    .rv-head h1 .zh {
+      display: inline; margin-left: 10px; vertical-align: middle;
+      font-family: var(--font-ui); font-size: .42em; letter-spacing: .06em;
+    }
+    .rv-head p .ja { display: block; }
+    .rv-head p .zh { display: block; font-size: .9em; margin-top: 1px; }
+    .rv-head p small.ja { display: block; margin-top: 7px; font-size: .82em; }
+    .rv-head p small.zh { display: block; font-size: .78em; }
+    .rv-count .ja { display: block; }
+    .rv-count .zh { display: block; font-size: .95em; }
+    .rv-count .zh b { font-size: 13px; color: var(--muted); }
+    .btn .zh { font-size: .82em; margin-left: 4px; }
+    .rv-saved .ja { display: block; }
+    .rv-saved .zh { display: block; font-size: .95em; }
+    .rv-msg .ja { display: block; }
+    .rv-msg .zh { display: block; font-size: .86em; margin-top: 3px; opacity: .85; }
   </style>
 </head>
 <body>
@@ -73,17 +92,25 @@
   <main class="rv-wrap">
     <div class="rv-head">
       <p class="kicker" id="rvKicker">POSE REVIEW</p>
-      <h1>動作審批</h1>
-      <p>剔選你 <b>願意影</b> 嘅合照動作。冇剔到嘅，客人喺揀相頁就唔會見到。<br /><small>剔完撳「儲存」，主辦啟用之後先會生效。</small></p>
+      <h1>ポーズ審査<span class="zh" lang="zh-HK">動作審批</span></h1>
+      <p>
+        <span class="ja" lang="ja">あなたが<b>出演してよい</b>と思うポーズを選んでください。チェックのないポーズは、お客様の選択ページに表示されません。</span>
+        <span class="zh" lang="zh-HK">剔選你「願意影」嘅合照動作。冇剔到嘅，客人喺揀相頁就唔會見到。</span>
+        <small class="ja" lang="ja">選んだあと「保存」を押してください。主催者が有効化すると反映されます。</small>
+        <small class="zh" lang="zh-HK">剔完撳「儲存」，主辦啟用之後先會生效。</small>
+      </p>
     </div>
 
     <div class="rv-msg" id="rvMsg" hidden></div>
 
     <div class="rv-bar" id="rvBar" hidden>
-      <span class="rv-count">已開放 <b id="rvNum">0</b> / <span id="rvTotal">0</span> 個動作</span>
-      <button class="btn btn-ghost btn-mini" id="rvAll" type="button">全選</button>
-      <button class="btn btn-ghost btn-mini" id="rvNone" type="button">全清</button>
-      <button class="btn btn-ghost btn-mini" id="rvInvert" type="button">反選</button>
+      <span class="rv-count">
+        <span class="ja" lang="ja">公開 <b id="rvNum">0</b> / <span id="rvTotal">0</span> ポーズ</span>
+        <span class="zh" lang="zh-HK">已開放 <b id="rvNumZh">0</b> / <span id="rvTotalZh">0</span> 個動作</span>
+      </span>
+      <button class="btn btn-ghost btn-mini" id="rvAll" type="button">全選択<span class="zh" lang="zh-HK">全選</span></button>
+      <button class="btn btn-ghost btn-mini" id="rvNone" type="button">全解除<span class="zh" lang="zh-HK">全清</span></button>
+      <button class="btn btn-ghost btn-mini" id="rvInvert" type="button">反転<span class="zh" lang="zh-HK">反選</span></button>
     </div>
 
     <div class="rv-grid" id="rvGrid"></div>
@@ -91,7 +118,7 @@
 
   <div class="rv-foot" id="rvFoot" hidden>
     <span class="rv-saved" id="rvSaved"></span>
-    <button class="btn btn-primary" id="rvSave" type="button">儲存</button>
+    <button class="btn btn-primary" id="rvSave" type="button">保存<span class="zh" lang="zh-HK">儲存</span></button>
   </div>
 
   <script src="poses.js"></script>
@@ -103,7 +130,11 @@
 
     var $ = function (id) { return document.getElementById(id); };
     var msgEl = $("rvMsg"), barEl = $("rvBar"), gridEl = $("rvGrid"), kickerEl = $("rvKicker"),
-        footEl = $("rvFoot"), numEl = $("rvNum"), totalEl = $("rvTotal"), savedEl = $("rvSaved");
+        footEl = $("rvFoot"), numEl = $("rvNum"), numElZh = $("rvNumZh"),
+        totalEl = $("rvTotal"), totalZhEl = $("rvTotalZh"), savedEl = $("rvSaved"),
+        saveBtnEl = $("rvSave");
+
+    var saveBtnHtml = saveBtnEl ? saveBtnEl.innerHTML : "保存";
 
     var token = (function () {
       var q = new URLSearchParams(location.search).get("t");
@@ -116,16 +147,25 @@
     var chosen = {};   // n -> true
     var canEdit = false;
 
-    function msg(text, kind) {
-      msgEl.hidden = !text;
-      msgEl.textContent = text || "";
+    /* 日文為主 · 中文為副：同一行／同一區塊顯示雙語 */
+    function bi(ja, zh) {
+      return '<span class="ja" lang="ja">' + (ja || "") + '</span>' +
+             '<span class="zh" lang="zh-HK">' + (zh || "") + '</span>';
+    }
+
+    function msg(ja, zh, kind) {
+      var has = !!(ja || zh);
+      msgEl.hidden = !has;
+      msgEl.innerHTML = has ? bi(ja, zh) : "";
       msgEl.className = "rv-msg" + (kind ? " " + kind : "");
     }
 
     function count() { return Object.keys(chosen).length; }
 
     function paint() {
-      numEl.textContent = count();
+      var c = count();
+      numEl.textContent = c;
+      if (numElZh) numElZh.textContent = c;
       var cards = gridEl.children;
       for (var i = 0; i < cards.length; i++) {
         var on = !!chosen[cards[i].dataset.n];
@@ -155,6 +195,7 @@
       });
       gridEl.appendChild(frag);
       totalEl.textContent = POSES.length;
+      if (totalZhEl) totalZhEl.textContent = POSES.length;
     }
 
     function toggle(n) {
@@ -167,7 +208,7 @@
     var dirty = false;
     function markDirty() {
       dirty = true;
-      savedEl.textContent = "有未儲存嘅改動";
+      savedEl.innerHTML = bi("未保存の変更があります", "有未儲存嘅改動");
     }
 
     function setAll(on) {
@@ -190,12 +231,12 @@
     function save() {
       if (!canEdit) return;
       if (!count()) {
-        msg("至少要開放 1 個動作先可以儲存。", "warn");
+        msg("少なくとも1つ以上のポーズを公開してください。", "至少要開放 1 個動作先可以儲存。", "warn");
         return;
       }
-      var btn = $("rvSave");
+      var btn = saveBtnEl;
       btn.disabled = true;
-      btn.textContent = "儲存緊…";
+      btn.innerHTML = '保存中…<span class="zh" lang="zh-HK">儲存緊…</span>';
       var list = Object.keys(chosen).map(function (k) { return parseInt(k, 10); });
       fetch(API, {
         method: "POST",
@@ -204,23 +245,24 @@
       }).then(function (r) { return r.json().then(function (d) { return { status: r.status, d: d }; }); })
         .then(function (o) {
           btn.disabled = false;
-          btn.textContent = "儲存";
+          btn.innerHTML = saveBtnHtml;
           if (o.d && o.d.ok) {
             dirty = false;
-            savedEl.textContent = "已儲存 \u2713 " + new Date().toLocaleString();
-            msg("已儲存，公開揀相頁已經更新。", "ok");
+            var ts = new Date().toLocaleString();
+            savedEl.innerHTML = bi("保存しました \u2713 " + ts, "已儲存 \u2713 " + ts);
+            msg("保存しました。公開ページが更新されました。", "已儲存，公開揀相頁已經更新。", "ok");
           } else if (o.status === 401) {
-            msg("呢條連結已失效或被撤回，請向主辦索取新連結。", "warn");
+            msg("このリンクは無効か取り消されています。主催者に新しいリンクを依頼してください。", "呢條連結已失效或被撤回，請向主辦索取新連結。", "warn");
           } else if (o.status === 503) {
-            msg("後台未連接資料庫，暫時未能儲存（請通知主辦）。", "warn");
+            msg("サーバーがデータベースに接続されていません。保存できません（主催者にご連絡ください）。", "後台未連接資料庫，暫時未能儲存（請通知主辦）。", "warn");
           } else {
-            msg("儲存失敗，請檢查網絡後再試。", "warn");
+            msg("保存に失敗しました。通信を確認してもう一度お試しください。", "儲存失敗，請檢查網絡後再試。", "warn");
           }
         })
         .catch(function () {
           btn.disabled = false;
-          btn.textContent = "儲存";
-          msg("連線失敗，請檢查網絡後再試。", "warn");
+          btn.innerHTML = saveBtnHtml;
+          msg("接続に失敗しました。通信を確認してもう一度お試しください。", "連線失敗，請檢查網絡後再試。", "warn");
         });
     }
 
@@ -236,16 +278,16 @@
     /* boot */
     build();
     if (!token) {
-      msg("呢條連結唔完整（缺少授權碼），請向主辦索取正確連結。", "warn");
+      msg("このリンクは不完全です（認証コードがありません）。主催者に正しいリンクを依頼してください。", "呢條連結唔完整（缺少授權碼），請向主辦索取正確連結。", "warn");
       return;
     }
-    msg("載入緊…");
+    msg("読み込み中…", "載入緊…");
     fetch(API + "?t=" + encodeURIComponent(token))
       .then(function (r) { return r.json().then(function (d) { return { status: r.status, d: d }; }); })
       .then(function (o) {
-        if (o.status === 503) { msg("後台未連接資料庫，暫時未能審批（請通知主辦）。", "warn"); return; }
-        if (!o.d || !o.d.ok) { msg("載入失敗，請遲啲再試。", "warn"); return; }
-        if (!o.d.canEdit || !o.d.me) { msg("呢條連結已失效或被撤回，請向主辦索取新連結。", "warn"); return; }
+        if (o.status === 503) { msg("サーバーがデータベースに接続されていません。しばらく審査できません（主催者にご連絡ください）。", "後台未連接資料庫，暫時未能審批（請通知主辦）。", "warn"); return; }
+        if (!o.d || !o.d.ok) { msg("読み込みに失敗しました。あとでもう一度お試しください。", "載入失敗，請遲啲再試。", "warn"); return; }
+        if (!o.d.canEdit || !o.d.me) { msg("このリンクは無効か取り消されています。主催者に新しいリンクを依頼してください。", "呢條連結已失效或被撤回，請向主辦索取新連結。", "warn"); return; }
         canEdit = true;
         msg("");
         barEl.hidden = false;
@@ -257,10 +299,15 @@
         } else {
           POSES.forEach(function (p) { chosen[p.n] = true; });   // 未設定 = 全部開放
         }
-        savedEl.textContent = my.ts ? ("上次儲存：" + new Date(my.ts).toLocaleString()) : "未設定過（預設全部開放）";
+        if (my.ts) {
+          var d = new Date(my.ts).toLocaleString();
+          savedEl.innerHTML = bi("前回保存：" + d, "上次儲存：" + d);
+        } else {
+          savedEl.innerHTML = bi("未設定（初期状態：すべて公開）", "未設定過（預設全部開放）");
+        }
         paint();
       })
-      .catch(function () { msg("連線失敗，請檢查網絡後再試。", "warn"); });
+      .catch(function () { msg("接続に失敗しました。通信を確認してもう一度お試しください。", "連線失敗，請檢查網絡後再試。", "warn"); });
   })();
   </script>
 </body>
