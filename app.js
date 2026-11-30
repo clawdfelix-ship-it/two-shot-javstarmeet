@@ -38,7 +38,7 @@
     adminPage: $("adminPage"), adminLock: $("adminLock"), adminToken: $("adminToken"),
     adminUnlock: $("adminUnlock"), adminLockMsg: $("adminLockMsg"), adminBody: $("adminBody"),
     adminTabs: $("adminTabs"), adminList: $("adminList"), adminLockBtn: $("adminLockBtn"), adminBack: $("adminBack"),
-    customAdd: $("customAdd"), customGrid: $("customGrid"), wpNote: $("wpNote"), anyCard: null,
+    wpNote: $("wpNote"), anyCard: null, customAddCard: null,
     customModal: $("customModal"), cmClose: $("cmClose"), cmDrop: $("cmDrop"), cmFile: $("cmFile"),
     cmPreview: $("cmPreview"), cmDropText: $("cmDropText"), cmNote: $("cmNote"),
     cmSave: $("cmSave"), cmCancel: $("cmCancel"),
@@ -184,6 +184,7 @@
   function buildGrid() {
     var frag = document.createDocumentFragment();
     frag.appendChild(buildAnyCard());
+    frag.appendChild(buildCustomAddCard());
     POSES.forEach(function (p) {
       var card = document.createElement("div");
       card.className = "card";
@@ -492,6 +493,7 @@
   });
 
   /* ---- LIGHTBOX ---- */
+  var LIGHTBOX_CUSTOM = 0;          // 自訂動作預覽用（唔參與 POSE 上下張）
   var lbCurrent = 1;
   function openLightbox(n) {
     if (isAny(n)) return;
@@ -503,6 +505,7 @@
   }
   function closeLightbox() { el.lightbox.classList.remove("is-open"); document.body.classList.remove("no-scroll"); }
   function stepLb(d) {
+    if (lbCurrent === LIGHTBOX_CUSTOM) return;
     lbCurrent = ((lbCurrent - 1 + d + TOTAL) % TOTAL) + 1;
     el.lbImg.src = pose(lbCurrent).full;
     el.lbCap.textContent = label(lbCurrent);
@@ -928,23 +931,68 @@
   var cmPreviewUrl = "";
   var cmBusy = false;
 
-  function renderCustomGrid() {
-    el.customGrid.innerHTML = "";
-    state.custom.forEach(function (c, i) {
-      var card = document.createElement("div");
-      card.className = "custom-card";
-      card.innerHTML =
-        '<img src="' + c.img + '" alt="自訂動作 ' + (i + 1) + '">' +
-        '<span class="cc-tag">' + (c.note ? escapeHtml(c.note) : "自訂動作 " + (i + 1)) + "</span>" +
-        '<button class="cc-del" type="button" aria-label="移除">\u2715</button>';
-      card.querySelector(".cc-del").addEventListener("click", function () {
-        state.custom.splice(i, 1);
-        save();
-        renderCustomGrid();
-        toast("已移除自訂動作", "warn");
-      });
-      el.customGrid.appendChild(card);
+  /* 「＋ 加自訂動作」卡：同 POSE 卡一樣放喺格入面（撳 → 開上傳 modal） */
+  function buildCustomAddCard() {
+    var card = document.createElement("button");
+    card.type = "button";
+    card.className = "card card-add";
+    card.innerHTML =
+      '<span class="card-add-plus" aria-hidden="true">\uff0b</span>' +
+      '<span class="card-add-label">\u52a0\u81ea\u8a02\u52d5\u4f5c</span>' +
+      "<small>\u4e0a\u50b3\u53c3\u8003\u76f8 \u00b7 \u53ea\u5b58\u55ba\u4f60\u90e8\u624b\u6a5f</small>";
+    card.addEventListener("click", function () {
+      if (state.custom.length >= MAX_CUSTOM) {
+        toast("\u6700\u591a\u52a0 " + MAX_CUSTOM + " \u500b\u81ea\u8a02\u52d5\u4f5c", "warn");
+        return;
+      }
+      openCustomModal();
     });
+    el.customAddCard = card;
+    return card;
+  }
+
+  /* 已上傳嘅自訂動作：一樣係格入面嘅卡（✓ = 已加入 Wishlist，✕ = 移除） */
+  function buildCustomCard(c, i) {
+    var cap = c.note ? c.note : "\u81ea\u8a02\u52d5\u4f5c " + (i + 1);
+    var card = document.createElement("div");
+    card.className = "card card-custom is-picked";
+    card.innerHTML =
+      '<img src="' + c.img + '" loading="lazy" decoding="async" alt="' + escapeHtml(cap) + '">' +
+      '<span class="card-check">\u2713</span>' +
+      '<button class="card-del" type="button" aria-label="\u79fb\u9664\u81ea\u8a02\u52d5\u4f5c">\u2715</button>' +
+      '<span class="card-foot">' +
+        '<span class="card-tag"><em>\u81ea\u8a02</em><b>' + escapeHtml(cap) + "</b></span>" +
+      "</span>";
+    card.addEventListener("click", function () { openCustomPreview(i); });
+    card.querySelector(".card-del").addEventListener("click", function (e) {
+      e.stopPropagation();
+      state.custom.splice(i, 1);
+      save();
+      renderCustomGrid();
+      if (el.wishPage && !el.wishPage.classList.contains("is-hidden")) renderWishPage();
+      toast("\u5df2\u79fb\u9664\u81ea\u8a02\u52d5\u4f5c", "warn");
+    });
+    return card;
+  }
+
+  function renderCustomGrid() {
+    if (!el.poseGrid) return;
+    Array.prototype.forEach.call(el.poseGrid.querySelectorAll(".card-custom"), function (c) { c.remove(); });
+    var ref = el.customAddCard ? el.customAddCard.nextSibling : null;
+    state.custom.forEach(function (c, i) {
+      el.poseGrid.insertBefore(buildCustomCard(c, i), ref);
+    });
+  }
+
+  /* 自訂動作大圖預覽（用同一個 lightbox，唔可以左右跳 POSE） */
+  function openCustomPreview(i) {
+    var c = state.custom[i];
+    if (!c) return;
+    lbCurrent = LIGHTBOX_CUSTOM;
+    el.lbImg.src = c.img;
+    el.lbCap.textContent = c.note ? c.note : "\u81ea\u8a02\u52d5\u4f5c " + (i + 1);
+    el.lightbox.classList.add("is-open");
+    document.body.classList.add("no-scroll");
   }
 
   function openCustomModal() {
@@ -963,13 +1011,6 @@
     el.cmDropText.querySelector("small").textContent = "JPG / PNG / WEBP · 只存喺你部手機";
   }
 
-  el.customAdd.addEventListener("click", function () {
-    if (state.custom.length >= MAX_CUSTOM) {
-      toast("最多加 " + MAX_CUSTOM + " 個自訂動作", "warn");
-      return;
-    }
-    openCustomModal();
-  });
   el.cmClose.addEventListener("click", closeCustomModal);
   el.cmCancel.addEventListener("click", closeCustomModal);
   el.customModal.addEventListener("click", function (e) {
