@@ -13,6 +13,7 @@
   var state = { count: 0, picked: [], shot: {}, custom: [], seq: 1 };
   var MAX_CUSTOM = 6;
   var ANY_N = 0;                 // 「女優隨意」專用編號（唔屬於 1–80）
+  var CUSTOM_N = -1;             // 「自訂動作」專用編號
 
   /* ---- element refs ---- */
   var $ = function (id) { return document.getElementById(id); };
@@ -49,6 +50,7 @@
   /* ---- helpers ---- */
   function pad(n) { return String(n).padStart(3, "0"); }
   function isAny(n) { return n === ANY_N; }
+  function isCustom(n) { return n === CUSTOM_N; }
   function pose(n) { return isAny(n) ? null : POSES[n - 1]; }
   function nextKey() { return state.seq++; }
   function countOf(n) { return state.picked.filter(function (it) { return it.n === n; }).length; }
@@ -58,6 +60,29 @@
     if (isAny(n)) return '<span class="pose-any-art" aria-hidden="true">?</span>';
     var p = pose(n);
     return '<img src="' + (full ? p.full : p.thumb) + '" loading="lazy" decoding="async" alt="' + label(n) + '">';
+  }
+
+  /* ---- 自訂動作：state.custom 係「相片庫」，state.picked 用 CUSTOM_N 引用佢 ---- */
+  function customByKey(k) {
+    for (var i = 0; i < state.custom.length; i++) {
+      if (state.custom[i].k === k) return state.custom[i];
+    }
+    return null;
+  }
+  function isCustomPicked(k) {
+    return state.picked.some(function (it) { return it.k === k; });
+  }
+  function itemLabel(it) {
+    if (!isCustom(it.n)) return label(it.n);
+    var c = customByKey(it.k);
+    return (c && c.note) ? c.note : "自訂動作";
+  }
+  function itemMedia(it, full) {
+    if (!isCustom(it.n)) return mediaHtml(it.n, full);
+    var c = customByKey(it.k);
+    if (!c) return "";
+    var cap = c.note ? c.note : "自訂動作";
+    return '<img src="' + c.img + '" loading="lazy" decoding="async" alt="' + escapeHtml(cap) + '">';
   }
 
   /* ---- 影法：手機 / 拍立得 ---- */
@@ -91,6 +116,11 @@
       if (state.picked[i].n === n) { delete state.shot[state.picked[i].k]; state.picked.splice(i, 1); return; }
     }
   }
+  /* 由相片庫徹底刪除一個自訂動作（同時移出 Wishlist） */
+  function removeCustomByKey(k) {
+    state.custom = state.custom.filter(function (c) { return c.k !== k; });
+    removePick(k);
+  }
 
   function save() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); return true; }
@@ -101,32 +131,36 @@
       var raw = localStorage.getItem(STORE_KEY);
       if (!raw) return;
       var s = JSON.parse(raw);
-      if (s && typeof s.count === "number" && Array.isArray(s.picked)) {
-        state.count = Math.min(Math.max(0, s.count), MAX_QTY);
-        state.seq = (typeof s.seq === "number" && s.seq > 0) ? s.seq : 1;
-        var sh = s.shot && typeof s.shot === "object" ? s.shot : {};
-        state.picked = [];
-        state.shot = {};
-        var maxK = 0;
-        s.picked.forEach(function (raw) {
-          // 兼容舊格式（純數字 + shot 以數字為 key）同新格式 { k, n }
-          var isObj = raw && typeof raw === "object";
-          var n = isObj ? raw.n : raw;
-          if (!(isAny(n) || (n >= 1 && n <= TOTAL))) return;
-          if (state.count === 0 || state.picked.length >= state.count) return;
-          var k = (isObj && typeof raw.k === "number") ? raw.k : nextKey();
-          if (k > maxK) maxK = k;
-          state.picked.push({ k: k, n: n });
-          var m = sh[isObj ? k : n];
-          if (SHOT_LABEL[m] !== undefined) state.shot[k] = m;
-        });
-        if (maxK >= state.seq) state.seq = maxK + 1;
-      }
-      if (s && Array.isArray(s.custom)) {
+      if (!s || typeof s !== "object") return;
+      if (typeof s.count === "number") state.count = Math.min(Math.max(0, s.count), MAX_QTY);
+      if (typeof s.seq === "number" && s.seq > 0) state.seq = s.seq;
+
+      /* 自訂動作相片庫（要先載入，揀選清單先可以對返 key） */
+      if (Array.isArray(s.custom)) {
         state.custom = s.custom.filter(function (c) {
           return c && typeof c.img === "string" && c.img.indexOf("data:image/") === 0;
         }).slice(0, MAX_CUSTOM);
+        state.custom.forEach(function (c) { if (typeof c.k !== "number") c.k = nextKey(); });
       }
+
+      var sh = s.shot && typeof s.shot === "object" ? s.shot : {};
+      state.picked = [];
+      state.shot = {};
+      var maxK = 0;
+      if (Array.isArray(s.picked)) s.picked.forEach(function (raw) {
+        // 兼容舊格式（純數字 + shot 以數字為 key）同新格式 { k, n }
+        var isObj = raw && typeof raw === "object";
+        var n = isObj ? raw.n : raw;
+        if (!(isAny(n) || isCustom(n) || (n >= 1 && n <= TOTAL))) return;
+        if (state.count === 0 || state.picked.length >= state.count) return;
+        var k = (isObj && typeof raw.k === "number") ? raw.k : nextKey();
+        if (isCustom(n) && !customByKey(k)) return;   // 相片已經冇咗
+        if (k > maxK) maxK = k;
+        state.picked.push({ k: k, n: n });
+        var m = sh[isObj ? k : n];
+        if (SHOT_LABEL[m] !== undefined) state.shot[k] = m;
+      });
+      if (maxK >= state.seq) state.seq = maxK + 1;
     } catch (e) {}
   }
 
@@ -347,6 +381,7 @@
     }
 
     paintAnyCard();
+    paintCustomCards();
     renderWishlist();
     syncShot();
     syncStepper();
@@ -379,15 +414,16 @@
     state.picked.forEach(function (it, i) {
       var n = it.n, k = it.k;
       var li = document.createElement("li");
-      li.className = "wish-item" + (isAny(n) ? " is-any" : "");
+      li.className = "wish-item" + (isAny(n) ? " is-any" : "") + (isCustom(n) ? " is-custom" : "");
       li.innerHTML =
-        mediaHtml(n, false) +
-        '<span class="wi-info"><strong>' + label(n) + "</strong><small>第 " + (i + 1) + " 張" +
+        itemMedia(it, false) +
+        '<span class="wi-info"><strong>' + escapeHtml(itemLabel(it)) + "</strong><small>第 " + (i + 1) + " 張" +
           (shotOf(k) ? " · " + SHOT_LABEL[shotOf(k)] : "") + "</small></span>" +
         '<button class="wi-del" type="button" aria-label="移除">\u2715</button>';
       li.querySelector(".wi-del").addEventListener("click", function () {
         removePick(k);
         paintCard(n);
+        paintCustomCards();
         syncAll();
         save();
       });
@@ -599,12 +635,12 @@
 
   function renderWishPage() {
     var list = state.picked.slice().sort(function (a, b) { return a.n - b.n; });
-    el.wpCount.textContent = list.length + state.custom.length;
+    el.wpCount.textContent = list.length;
     el.wpConfirm.disabled = false;
     el.wpConfirm.textContent = "確認清單";
     el.wpGrid.innerHTML = "";
-    el.wpNote.classList.toggle("is-hidden", !state.custom.length);
-    if (!list.length && !state.custom.length) {
+    el.wpNote.classList.toggle("is-hidden", !state.picked.some(function (it) { return isCustom(it.n); }));
+    if (!list.length) {
       var empty = document.createElement("p");
       empty.className = "wish-page-empty";
       empty.textContent = "Wishlist 空空如也 · 返去揀返幾個動作啦";
@@ -614,16 +650,17 @@
     list.forEach(function (it) {
       var n = it.n, k = it.k;
       var card = document.createElement("div");
-      card.className = "wp-card" + (isAny(n) ? " is-any" : "");
+      card.className = "wp-card" + (isAny(n) ? " is-any" : "") + (isCustom(n) ? " is-custom" : "");
       var m = shotOf(k);
       card.innerHTML =
-        mediaHtml(n, true) +
+        itemMedia(it, true) +
         (m ? '<span class="wp-shot is-' + m + '">' + SHOT_SVG[m] + SHOT_LABEL[m] + "</span>" : "") +
-        '<span class="wp-num">' + label(n) + "</span>" +
+        '<span class="wp-num">' + escapeHtml(itemLabel(it)) + "</span>" +
         '<button class="wp-del" type="button" aria-label="移除">\u2715</button>';
       card.querySelector(".wp-del").addEventListener("click", function () {
         removePick(k);
         paintCard(n);
+        paintCustomCards();
         syncAll();
         save();
         renderWishPage();
@@ -632,24 +669,6 @@
           showView("pick");
           el.pickSection.scrollIntoView({ behavior: "smooth", block: "start" });
         }
-      });
-      el.wpGrid.appendChild(card);
-    });
-
-    state.custom.forEach(function (c, i) {
-      var cap = c.note ? escapeHtml(c.note) : "自訂動作 " + (i + 1);
-      var card = document.createElement("div");
-      card.className = "wp-card is-custom";
-      card.innerHTML =
-        '<img src="' + c.img + '" loading="lazy" decoding="async" alt="' + cap + '">' +
-        '<span class="wp-num">' + cap + "</span>" +
-        '<button class="wp-del" type="button" aria-label="移除">\u2715</button>';
-      card.querySelector(".wp-del").addEventListener("click", function () {
-        state.custom.splice(i, 1);
-        save();
-        renderCustomGrid();
-        renderWishPage();
-        toast("已移除自訂動作", "warn");
       });
       el.wpGrid.appendChild(card);
     });
@@ -671,14 +690,14 @@
       var n = it.n, k = it.k;
       var cur = shotOf(k);
       var card = document.createElement("div");
-      card.className = "shot-card" + (cur ? " is-done" : "") + (isAny(n) ? " is-any" : "");
+      card.className = "shot-card" + (cur ? " is-done" : "") + (isAny(n) ? " is-any" : "") + (isCustom(n) ? " is-custom" : "");
       card.dataset.n = n;
       card.dataset.k = k;
       card.innerHTML =
-        mediaHtml(n, false) +
+        itemMedia(it, false) +
         '<div class="shot-body">' +
-          '<span class="shot-num">' + label(n) + "</span>" +
-          '<div class="shot-opts" role="group" aria-label="' + label(n) + '嘅拍攝方式">' +
+          '<span class="shot-num">' + escapeHtml(itemLabel(it)) + "</span>" +
+          '<div class="shot-opts" role="group" aria-label="' + escapeHtml(itemLabel(it)) + '嘅拍攝方式">' +
             '<button class="shot-opt' + (cur === "phone" ? " is-on" : "") + '" data-m="phone" type="button" aria-pressed="' +
               (cur === "phone") + '">' + SHOT_SVG.phone + "手機</button>" +
             '<button class="shot-opt' + (cur === "polaroid" ? " is-on" : "") + '" data-m="polaroid" type="button" aria-pressed="' +
@@ -686,7 +705,9 @@
           "</div>" +
         "</div>";
       var media = card.querySelector("img");
-      if (media) media.addEventListener("click", function () { openLightbox(n); });
+      if (media) media.addEventListener("click", function () {
+        if (isCustom(n)) openCustomPreviewByKey(k); else openLightbox(n);
+      });
       Array.prototype.forEach.call(card.querySelectorAll(".shot-opt"), function (b) {
         b.addEventListener("click", function () { setShot(k, b.dataset.m); });
       });
@@ -759,15 +780,13 @@
     var seen = {};
     var lines = list.map(function (it) {
       var m = shotOf(it.k);
-      var dup = countOf(it.n) > 1;
+      var dup = !isCustom(it.n) && countOf(it.n) > 1;
       var tag = "";
       if (dup) { seen[it.n] = (seen[it.n] || 0) + 1; tag = " (" + seen[it.n] + ")"; }
-      return "\u2022 " + label(it.n) + tag + (m ? " · " + SHOT_LABEL[m] : "");
+      var nm = it.n === CUSTOM_N ? "自訂動作 · " + itemLabel(it) : label(it.n);
+      return "\u2022 " + nm + tag + (m ? " · " + SHOT_LABEL[m] : "");
     });
-    state.custom.forEach(function (c, i) {
-      lines.push("\u2022 自訂動作 " + (i + 1) + (c.note ? " · " + c.note : ""));
-    });
-    var text = "JAVStarMeet 合照動作 Wishlist（共 " + (list.length + state.custom.length) + " 張）\n" +
+    var text = "JAVStarMeet 合照動作 Wishlist（共 " + list.length + " 張）\n" +
       lines.join("\n");
     var done = function () { toast("已複製清單 \u2713", "gold"); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -957,34 +976,77 @@
         toast("\u6700\u591a\u52a0 " + MAX_CUSTOM + " \u500b\u81ea\u8a02\u52d5\u4f5c", "warn");
         return;
       }
+      if (state.count === 0) { toast("\u5148\u55ba\u4e0a\u9762\u63c0\u8fd4\u6578\u91cf\u5148", "warn"); return; }
+      if (state.picked.length >= state.count) {
+        toast("Wishlist \u5df2\u6eff\uff08" + state.count + "/" + state.count + "\uff09\uff0c\u60f3\u63db\u5c31\u53d6\u6d88\u5176\u4e2d\u4e00\u500b", "warn");
+        return;
+      }
       openCustomModal();
     });
     el.customAddCard = card;
     return card;
   }
 
-  /* 已上傳嘅自訂動作：一樣係格入面嘅卡（✓ = 已加入 Wishlist，✕ = 移除） */
+  /* 已上傳嘅自訂動作：同 POSE 卡一樣（撳卡 = 加入／移出 Wishlist，✕ = 刪除相片） */
   function buildCustomCard(c, i) {
     var cap = c.note ? c.note : "\u81ea\u8a02\u52d5\u4f5c " + (i + 1);
+    var on = isCustomPicked(c.k);
     var card = document.createElement("div");
-    card.className = "card card-custom is-picked";
+    card.className = "card card-custom" + (on ? " is-picked" : "");
+    card.dataset.k = c.k;
+    card.setAttribute("role", "button");
+    card.setAttribute("tabindex", "0");
+    card.setAttribute("aria-pressed", on ? "true" : "false");
     card.innerHTML =
       '<img src="' + c.img + '" loading="lazy" decoding="async" alt="' + escapeHtml(cap) + '">' +
       '<span class="card-check">\u2713</span>' +
-      '<button class="card-del" type="button" aria-label="\u79fb\u9664\u81ea\u8a02\u52d5\u4f5c">\u2715</button>' +
+      '<button class="card-del" type="button" aria-label="\u522a\u9664\u81ea\u8a02\u52d5\u4f5c">\u2715</button>' +
       '<span class="card-foot">' +
         '<span class="card-tag"><em>\u81ea\u8a02</em><b>' + escapeHtml(cap) + "</b></span>" +
       "</span>";
-    card.addEventListener("click", function () { openCustomPreview(i); });
+    card.addEventListener("click", function () { toggleCustom(c.k); });
+    card.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleCustom(c.k); }
+    });
     card.querySelector(".card-del").addEventListener("click", function (e) {
       e.stopPropagation();
-      state.custom.splice(i, 1);
+      removeCustomByKey(c.k);
       save();
       renderCustomGrid();
+      syncAll();
       if (el.wishPage && !el.wishPage.classList.contains("is-hidden")) renderWishPage();
-      toast("\u5df2\u79fb\u9664\u81ea\u8a02\u52d5\u4f5c", "warn");
+      toast("\u5df2\u522a\u9664\u81ea\u8a02\u52d5\u4f5c", "warn");
     });
     return card;
+  }
+
+  function paintCustomCards() {
+    Array.prototype.forEach.call(el.poseGrid.querySelectorAll(".card-custom"), function (card) {
+      var on = isCustomPicked(parseInt(card.dataset.k, 10));
+      card.classList.toggle("is-picked", on);
+      card.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+
+  /* 撳自訂卡 = 加入／移出 Wishlist（同 POSE 卡一致） */
+  function toggleCustom(k) {
+    if (isCustomPicked(k)) {
+      removePick(k);
+      paintCustomCards();
+      syncAll();
+      save();
+      return;
+    }
+    if (state.count === 0) { toast("\u5148\u55ba\u4e0a\u9762\u63c0\u8fd4\u6578\u91cf\u5148", "warn"); return; }
+    if (state.picked.length >= state.count) {
+      toast("Wishlist \u5df2\u6eff\uff08" + state.count + "/" + state.count + "\uff09\uff0c\u60f3\u63db\u5c31\u53d6\u6d88\u5176\u4e2d\u4e00\u500b", "warn");
+      return;
+    }
+    state.picked.push({ k: k, n: CUSTOM_N });
+    paintCustomCards();
+    if (state.picked.length === state.count) toast("\u5df2\u63c0\u9f4a " + state.count + " \u5f35\uff01\u53ef\u4ee5\u63c0\u5f71\u6cd5", "gold");
+    syncAll();
+    save();
   }
 
   function renderCustomGrid() {
@@ -997,12 +1059,12 @@
   }
 
   /* 自訂動作大圖預覽（用同一個 lightbox，唔可以左右跳 POSE） */
-  function openCustomPreview(i) {
-    var c = state.custom[i];
+  function openCustomPreviewByKey(k) {
+    var c = customByKey(k);
     if (!c) return;
     lbCurrent = LIGHTBOX_CUSTOM;
     el.lbImg.src = c.img;
-    el.lbCap.textContent = c.note ? c.note : "\u81ea\u8a02\u52d5\u4f5c " + (i + 1);
+    el.lbCap.textContent = c.note ? c.note : "\u81ea\u8a02\u52d5\u4f5c";
     el.lightbox.classList.add("is-open");
     document.body.classList.add("no-scroll");
   }
@@ -1054,15 +1116,29 @@
     el.cmSave.disabled = true;
     el.cmSave.textContent = "處理緊…";
     compressImage(f, 900, 0.72).then(function (dataUrl) {
-      state.custom.push({ img: dataUrl, note: el.cmNote.value.trim() });
+      var k = nextKey();
+      state.custom.push({ k: k, img: dataUrl, note: el.cmNote.value.trim() });
+      /* 同 POSE 一樣：上傳即自動加入 Wishlist（佔張數） */
+      var added = false;
+      if (state.count > 0 && state.picked.length < state.count) {
+        state.picked.push({ k: k, n: CUSTOM_N });
+        added = true;
+      }
       if (!save()) {
         state.custom.pop();
+        if (added) state.picked.pop();
         toast("手機儲存空間不足，請先移除舊嘅自訂動作", "warn");
         return;
       }
       renderCustomGrid();
+      paintCustomCards();
+      syncAll();
       closeCustomModal();
-      toast("已加入自訂動作 \u2713 只存喺你部手機", "gold");
+      if (added) {
+        toast("已加入 Wishlist \u2713 記住揀影法", "gold");
+      } else {
+        toast("已加入自訂動作 \u2713 Wishlist 已滿，可取消其他再揀", "warn");
+      }
     }).catch(function () {
       toast("圖片處理失敗，請換一張再試", "warn");
     }).then(function () {
