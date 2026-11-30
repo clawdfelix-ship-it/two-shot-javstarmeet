@@ -74,11 +74,11 @@ window.POSES = [
   { n: 72, thumb: "poses/thumb/072.webp", full: "poses/full/072.webp" },
   { n: 73, thumb: "poses/thumb/073.webp", full: "poses/full/073.webp" },
   // ↓ 由 Lottery_pose 隨機抽出 7 張，併入一般動作
-  { n: 74, thumb: "poses/lottery/thumb/014.webp", full: "poses/lottery/full/014.webp" },
+  { n: 74, thumb: "poses/lottery/thumb/017.webp", full: "poses/lottery/full/017.webp" },
   { n: 75, thumb: "poses/lottery/thumb/027.webp", full: "poses/lottery/full/027.webp" },
-  { n: 76, thumb: "poses/lottery/thumb/029.webp", full: "poses/lottery/full/029.webp" },
-  { n: 77, thumb: "poses/lottery/thumb/038.webp", full: "poses/lottery/full/038.webp" },
+  { n: 76, thumb: "poses/lottery/thumb/016.webp", full: "poses/lottery/full/016.webp" },
+  { n: 77, thumb: "poses/lottery/thumb/032.webp", full: "poses/lottery/full/032.webp" },
   { n: 78, thumb: "poses/lottery/thumb/040.webp", full: "poses/lottery/full/040.webp" },
-  { n: 79, thumb: "poses/lottery/thumb/041.webp", full: "poses/lottery/full/041.webp" },
-  { n: 80, thumb: "poses/lottery/thumb/055.webp", full: "poses/lottery/full/055.webp" },
+  { n: 79, thumb: "poses/lottery/thumb/042.webp", full: "poses/lottery/full/042.webp" },
+  { n: 80, thumb: "poses/lottery/thumb/004.webp", full: "poses/lottery/full/004.webp" },
 ];
