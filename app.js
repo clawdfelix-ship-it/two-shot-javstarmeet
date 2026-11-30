@@ -968,6 +968,20 @@
     t.addEventListener("click", function () { adminFilter = t.dataset.f; renderAdminList(); });
   });
 
+  /* ============================================================
+     圖片保護 · 禁止右鍵另存 / 拖曳 / 長按下載
+     ============================================================ */
+  document.addEventListener("contextmenu", function (e) {
+    if (e.target && e.target.tagName === "IMG") {
+      e.preventDefault();
+      toast("圖片只供參考，唔可以下載", "warn");
+    }
+  }, false);
+
+  document.addEventListener("dragstart", function (e) {
+    if (e.target && e.target.tagName === "IMG") e.preventDefault();
+  }, false);
+
   /* ---- boot ---- */
   load();
   loadVoteLocal();

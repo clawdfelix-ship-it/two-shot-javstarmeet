@@ -43,7 +43,16 @@ body {
 
 body.no-scroll { overflow: hidden; }
 
-img { display: block; max-width: 100%; }
+img {
+  display: block;
+  max-width: 100%;
+  /* 禁止右鍵另存 / 拖曳下載（前端防護） */
+  -webkit-user-drag: none;
+  user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
 
 button { font-family: inherit; color: inherit; cursor: pointer; }
 
