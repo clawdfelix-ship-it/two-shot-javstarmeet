@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>JAVStarMeet · 抽卡動作</title>
+  <meta name="description" content="撳一下抽一張，隨機抽出一個合照動作。" />
+  <meta name="theme-color" content="#08080a" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">J</span>
+      <span class="brand-text">
+        <strong>JAVSTAR<em>MEET</em></strong>
+        <small>LOTTERY DRAW</small>
+      </span>
+    </div>
+    <div class="topbar-actions">
+      <a class="pill-btn" href="index.html" aria-label="返去揀動作">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        <span>返去揀動作</span>
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="kicker">LOTTERY DRAW</p>
+      <h1>抽卡<br /><span class="grad">動作</span></h1>
+      <p class="lead">撳一下抽一張，隨機抽出一個合照動作。唔啱心水？可以不停再抽。</p>
+    </section>
+
+    <section class="panel lottery-panel">
+      <div class="lottery-stage">
+        <div class="lottery-deck" id="deck">
+          <img id="deckImg" alt="" />
+          <span class="lottery-deck-idle" aria-hidden="true">?</span>
+          <span class="lottery-deck-badge" id="deckBadge">LPOSE ---</span>
+        </div>
+        <div class="lottery-cta">
+          <button class="btn btn-gacha" id="drawBtn" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2 4.6 4.8.4-3.6 3.2 1 4.8L12 13l-4.2 2.6 1-4.8L5.2 7.6l4.8-.4Z"/></svg>
+            抽一張
+          </button>
+          <span class="hint" id="drawHint">仲未抽過</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="historyPanel">
+      <div class="panel-head">
+        <h2>抽卡紀錄</h2>
+        <p>你今次抽到嘅動作（最新喺前面）。</p>
+      </div>
+      <div class="lottery-history" id="history"></div>
+      <div class="panel-cta">
+        <button class="btn btn-ghost" id="clearHist" type="button">清空紀錄</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>JAVStarMeet · 抽卡動作</span>
+    <span class="dot">·</span>
+    <span id="footTotal">59 Cards</span>
+  </footer>
+
+  <!-- GACHA OVERLAY · SAO-MD style draw cutscene -->
+  <div class="overlay gacha" id="gachaOverlay" aria-hidden="true">
+    <div class="gacha-flash" id="gachaFlash" aria-hidden="true"></div>
+    <div class="gacha-stage">
+      <p class="gacha-kicker" id="gachaKicker">DRAWING A CARD</p>
+      <div class="gacha-scene">
+        <div class="gacha-aura" aria-hidden="true"></div>
+        <div class="gacha-rays" aria-hidden="true"></div>
+        <div class="gacha-rings" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="gacha-shock" aria-hidden="true"></div>
+        <div class="gacha-card">
+          <img id="gachaImg" alt="" />
+          <span class="gacha-shine" aria-hidden="true"></span>
+          <span class="gacha-frame" aria-hidden="true"></span>
+          <span class="gacha-num" id="gachaNum">LPOSE ---</span>
+        </div>
+      </div>
+      <p class="gacha-result" id="gachaResult">抽卡中…</p>
+      <div class="gacha-actions" id="gachaActions"></div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+  <script src="lottery.js"></script>
+  <script src="lottery-app.js"></script>
+</body>
+</html>
