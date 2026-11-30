@@ -1,39 +1,43 @@
 /* ============================================================
-   /api/allowed  — 動作開放清單（女優審批）
-   GET  → { ok, allowed: [1,2,3] | null, ts, canEdit }
-        allowed = null 表示「未設限制，全部開放」
-        ?t=<token> 或 Authorization: Bearer <token> → 驗證通過時 canEdit = true
-   POST { allowed: [..] } 或 { reset: true } → { ok, allowed, ts }
-        需要 REVIEW_TOKEN 或 ADMIN_TOKEN
-   儲存：Upstash Redis（Vercel Marketplace「Upstash for Redis」）
-   需要的環境變數：
-     REVIEW_TOKEN（女優審批連結用）
-     ADMIN_TOKEN（後台管理密碼）
-     KV_REST_API_URL / KV_REST_API_TOKEN
-     或 UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN
-   ============================================================ */
+   /api/allowed
+   女優動作組合 + 當前啟用
+   ------------------------------------------------------------
+   資料：
+     jvm:stars   { "<id>": { id, name, token, allowed:[n..]|null, ts, by } }
+     jvm:active  "<id>"（當前啟用嘅女優；冇 / 唔存在＝全部開放）
 
+   GET
+     公開（客人）：{ ok, allowed }            ← 當前啟用女優嘅組合（前端只用呢個）
+     女優（?t=）  ：{ ok, canEdit, me }        ← 自己嗰組
+     後台（admin） ：{ ok, canEdit, active, stars:[{id,name,allowed,count,active,link}] }
+
+   POST
+     女優本人：{ allowed:[n..] }               → 寫入自己嗰組
+     後台：
+       { action:"create", name }              → 新增女優
+       { action:"rename", id, name }
+       { action:"delete", id }
+       { action:"activate", id }              → 啟用（客人前端即刻跟）
+       { action:"deactivate" }                → 停用（回復全部開放）
+       { id, allowed:[n..] }                  → 設定某女優組合
+   ============================================================ */
 var crypto = require("crypto");
 
 var KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 var KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 var ADMIN_TOKEN = process.env.ADMIN_TOKEN || "";
-var REVIEW_TOKEN = process.env.REVIEW_TOKEN || "";
-var KEY = "jvm:allowed";
+
+var KEY_STARS = "jvm:stars";
+var KEY_ACTIVE = "jvm:active";
 
 async function redis(command) {
   var r = await fetch(KV_URL, {
     method: "POST",
-    headers: {
-      Authorization: "Bearer " + KV_TOKEN,
-      "Content-Type": "application/json",
-    },
+    headers: { Authorization: "Bearer " + KV_TOKEN, "Content-Type": "application/json" },
     body: JSON.stringify(command),
   });
   var data = await r.json();
-  if (!r.ok || (data && data.error)) {
-    throw new Error((data && data.error) || "redis_error");
-  }
+  if (!r.ok || (data && data.error)) throw new Error((data && data.error) || "redis_error");
   return data ? data.result : null;
 }
 
@@ -46,88 +50,220 @@ function tokenFrom(req) {
 }
 
 function eq(a, b) {
-  a = Buffer.from(String(a));
-  b = Buffer.from(String(b));
-  if (!a.length || a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
+  a = String(a || "");
+  b = String(b || "");
+  if (!a || !b || a.length !== b.length) return false;
+  try { return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b)); } catch (e) { return false; }
 }
 
-function canEdit(given) {
-  if (!given) return false;
-  return (!!ADMIN_TOKEN && eq(given, ADMIN_TOKEN)) || (!!REVIEW_TOKEN && eq(given, REVIEW_TOKEN));
-}
+function isAdmin(tok) { return !!tok && !!ADMIN_TOKEN && eq(tok, ADMIN_TOKEN); }
 
-/* 只接受 1–999 嘅整數，去重、排序 */
+function rid() { return "s" + Date.now().toString(36) + crypto.randomBytes(2).toString("hex"); }
+function rtoken() { return "rv_" + crypto.randomBytes(16).toString("hex"); }
+
 function cleanList(arr) {
   if (!Array.isArray(arr)) return null;
   var seen = {};
   var out = [];
-  arr.forEach(function (v) {
-    var n = parseInt(v, 10);
-    if (!Number.isInteger(n) || n < 1 || n > 999) return;
-    if (seen[n]) return;
+  for (var i = 0; i < arr.length; i++) {
+    var n = parseInt(arr[i], 10);
+    if (!isFinite(n) || n < 1 || n > 999) continue;
+    if (seen[n]) continue;
     seen[n] = 1;
     out.push(n);
-  });
+  }
   out.sort(function (a, b) { return a - b; });
   return out;
 }
 
-function parseStored(raw) {
-  if (!raw) return null;
+async function getStars() {
+  var raw = await redis(["GET", KEY_STARS]);
+  if (!raw) return {};
   try {
     var o = JSON.parse(raw);
-    if (!o || !Array.isArray(o.n)) return null;
-    return { n: o.n, ts: o.ts || 0, by: o.by || "" };
-  } catch (e) {
-    return null;
+    return o && typeof o === "object" && !Array.isArray(o) ? o : {};
+  } catch (e) { return {}; }
+}
+async function saveStars(obj) { await redis(["SET", KEY_STARS, JSON.stringify(obj)]); }
+async function getActive() {
+  var v = await redis(["GET", KEY_ACTIVE]);
+  return v ? String(v) : "";
+}
+
+function findByToken(stars, tok) {
+  if (!tok) return null;
+  var ids = Object.keys(stars);
+  for (var i = 0; i < ids.length; i++) {
+    if (stars[ids[i]] && stars[ids[i]].token === tok) return stars[ids[i]];
   }
+  return null;
+}
+
+function starOut(s, base, activeId) {
+  var list = Array.isArray(s.allowed) ? s.allowed : null;
+  return {
+    id: s.id,
+    name: s.name,
+    allowed: list,
+    count: list ? list.length : null,
+    active: s.id === activeId,
+    link: base ? base + "/review.html?t=" + encodeURIComponent(s.token) : "",
+  };
+}
+
+function allStars(stars, base, activeId) {
+  return Object.keys(stars).map(function (k) { return starOut(stars[k], base, activeId); });
+}
+
+function baseUrl(req) {
+  var host = req.headers["x-forwarded-host"] || req.headers.host || "";
+  var proto = req.headers["x-forwarded-proto"] || "https";
+  return proto + "://" + host;
 }
 
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
-
   if (!KV_URL || !KV_TOKEN) return res.status(503).json({ ok: false, error: "not_configured" });
 
   try {
-    var edit = canEdit(tokenFrom(req));
+    var tok = tokenFrom(req);
+    var admin = isAdmin(tok);
+    var stars = await getStars();
+    var self = admin ? null : findByToken(stars, tok);
 
+    /* ---------------- GET ---------------- */
     if (req.method === "GET") {
-      var cur = parseStored(await redis(["GET", KEY]));
+      var active = await getActive();
+      var cur = active && stars[active] ? stars[active] : null;
       var out = {
         ok: true,
-        allowed: cur ? cur.n : null,
-        ts: cur ? cur.ts : 0,
-        canEdit: edit,
+        allowed: cur ? (Array.isArray(cur.allowed) ? cur.allowed : null) : null,
+        ts: cur ? (cur.ts || 0) : 0,
+        canEdit: !!(admin || self),
+        active: cur ? { id: cur.id, name: cur.name } : null,
       };
-      /* 後台要求時，回傳女優審批連結（帶 REVIEW_TOKEN） */
-      if (edit && String((req.query && req.query.link) || "") === "1") {
-        var host = req.headers["x-forwarded-host"] || req.headers.host || "";
-        var proto = req.headers["x-forwarded-proto"] || "https";
-        out.link = REVIEW_TOKEN
-          ? proto + "://" + host + "/review.html?t=" + encodeURIComponent(REVIEW_TOKEN)
-          : "";
+      if (admin) {
+        var base = baseUrl(req);
+        out.stars = allStars(stars, base, active);
+      } else if (self) {
+        out.me = {
+          id: self.id,
+          name: self.name,
+          allowed: Array.isArray(self.allowed) ? self.allowed : null,
+          count: Array.isArray(self.allowed) ? self.allowed.length : null,
+          ts: self.ts || 0,
+        };
       }
       return res.status(200).json(out);
     }
 
+    /* ---------------- POST ---------------- */
     if (req.method === "POST") {
-      if (!edit) return res.status(401).json({ ok: false, error: "unauthorized" });
-
       var body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
-      var payload;
-      if (body.reset === true) {
-        await redis(["DEL", KEY]);
-        return res.status(200).json({ ok: true, allowed: null, ts: 0 });
+      var action = String(body.action || "");
+
+      /* 女優本人：只可以改自己嗰組 */
+      if (!admin && self) {
+        var myList = cleanList(body.allowed);
+        if (!myList || !myList.length) return res.status(400).json({ ok: false, error: "bad_list" });
+        stars[self.id].allowed = myList;
+        stars[self.id].ts = Date.now();
+        stars[self.id].by = "review";
+        await saveStars(stars);
+        return res.status(200).json({
+          ok: true,
+          me: { id: self.id, name: self.name, allowed: myList, count: myList.length, ts: stars[self.id].ts },
+        });
       }
 
-      var list = cleanList(body.allowed);
-      if (!list) return res.status(400).json({ ok: false, error: "bad_list" });
+      if (!admin) return res.status(401).json({ ok: false, error: "unauthorized" });
 
-      var by = eq(tokenFrom(req), ADMIN_TOKEN) ? "admin" : "review";
-      var rec = { n: list, ts: Date.now(), by: by };
-      await redis(["SET", KEY, JSON.stringify(rec)]);
-      return res.status(200).json({ ok: true, allowed: rec.n, ts: rec.ts, by: by });
+      /* ---- 以下係後台（admin）---- */
+      var b = baseUrl(req);
+
+      if (action === "create") {
+        var name = String(body.name || "").trim().slice(0, 40);
+        if (!name) return res.status(400).json({ ok: false, error: "bad_name" });
+        var nid = rid();
+        stars[nid] = { id: nid, name: name, token: rtoken(), allowed: null, ts: Date.now(), by: "admin" };
+        await saveStars(stars);
+        var act0 = await getActive();
+        return res.status(200).json({
+          ok: true,
+          star: starOut(stars[nid], b, act0),
+          stars: allStars(stars, b, act0),
+          active: act0 && stars[act0] ? { id: stars[act0].id, name: stars[act0].name } : null,
+        });
+      }
+
+      if (action === "rename") {
+        var rid1 = String(body.id || "");
+        if (!rid1 || !stars[rid1]) return res.status(404).json({ ok: false, error: "not_found" });
+        var nname = String(body.name || "").trim().slice(0, 40);
+        if (!nname) return res.status(400).json({ ok: false, error: "bad_name" });
+        stars[rid1].name = nname;
+        await saveStars(stars);
+        var act1 = await getActive();
+        return res.status(200).json({
+          ok: true,
+          stars: allStars(stars, b, act1),
+          active: act1 && stars[act1] ? { id: stars[act1].id, name: stars[act1].name } : null,
+        });
+      }
+
+      if (action === "delete") {
+        var did = String(body.id || "");
+        if (!did || !stars[did]) return res.status(404).json({ ok: false, error: "not_found" });
+        delete stars[did];
+        await saveStars(stars);
+        if ((await getActive()) === did) await redis(["DEL", KEY_ACTIVE]);
+        var actd = await getActive();
+        return res.status(200).json({
+          ok: true,
+          stars: allStars(stars, b, actd),
+          active: actd && stars[actd] ? { id: stars[actd].id, name: stars[actd].name } : null,
+          deactivated: actd === "",
+        });
+      }
+
+      if (action === "activate") {
+        var aid = String(body.id || "");
+        if (!aid || !stars[aid]) return res.status(404).json({ ok: false, error: "not_found" });
+        await redis(["SET", KEY_ACTIVE, aid]);
+        var s2 = stars[aid];
+        return res.status(200).json({
+          ok: true,
+          allowed: Array.isArray(s2.allowed) ? s2.allowed : null,
+          active: { id: s2.id, name: s2.name },
+          stars: allStars(stars, b, aid),
+        });
+      }
+
+      if (action === "deactivate") {
+        await redis(["DEL", KEY_ACTIVE]);
+        return res.status(200).json({ ok: true, allowed: null, active: null, stars: allStars(stars, b, "") });
+      }
+
+      if (Array.isArray(body.allowed)) {
+        var tid = String(body.id || "");
+        if (!tid || !stars[tid]) return res.status(404).json({ ok: false, error: "not_found" });
+        var l2 = cleanList(body.allowed);
+        if (!l2 || !l2.length) return res.status(400).json({ ok: false, error: "bad_list" });
+        stars[tid].allowed = l2;
+        stars[tid].ts = Date.now();
+        stars[tid].by = "admin";
+        await saveStars(stars);
+        var act3 = await getActive();
+        return res.status(200).json({
+          ok: true,
+          star: starOut(stars[tid], b, act3),
+          stars: allStars(stars, b, act3),
+          active: act3 && stars[act3] ? { id: stars[act3].id, name: stars[act3].name } : null,
+        });
+      }
+
+      res.setHeader("Allow", "GET, POST");
+      return res.status(405).json({ ok: false, error: "method_not_allowed" });
     }
 
     res.setHeader("Allow", "GET, POST");

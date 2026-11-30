@@ -72,9 +72,9 @@
 
   <main class="rv-wrap">
     <div class="rv-head">
-      <p class="kicker">POSE REVIEW</p>
+      <p class="kicker" id="rvKicker">POSE REVIEW</p>
       <h1>動作審批</h1>
-      <p>剔選你 <b>願意影</b> 嘅合照動作。冇剔到嘅，客人喺揀相頁就唔會見到。</p>
+      <p>剔選你 <b>願意影</b> 嘅合照動作。冇剔到嘅，客人喺揀相頁就唔會見到。<br /><small>剔完撳「儲存」，主辦啟用之後先會生效。</small></p>
     </div>
 
     <div class="rv-msg" id="rvMsg" hidden></div>
@@ -102,7 +102,7 @@
     var API = "api/allowed";
 
     var $ = function (id) { return document.getElementById(id); };
-    var msgEl = $("rvMsg"), barEl = $("rvBar"), gridEl = $("rvGrid"),
+    var msgEl = $("rvMsg"), barEl = $("rvBar"), gridEl = $("rvGrid"), kickerEl = $("rvKicker"),
         footEl = $("rvFoot"), numEl = $("rvNum"), totalEl = $("rvTotal"), savedEl = $("rvSaved");
 
     var token = (function () {
@@ -245,17 +245,19 @@
       .then(function (o) {
         if (o.status === 503) { msg("後台未連接資料庫，暫時未能審批（請通知主辦）。", "warn"); return; }
         if (!o.d || !o.d.ok) { msg("載入失敗，請遲啲再試。", "warn"); return; }
-        if (!o.d.canEdit) { msg("呢條連結已失效或被撤回，請向主辦索取新連結。", "warn"); return; }
+        if (!o.d.canEdit || !o.d.me) { msg("呢條連結已失效或被撤回，請向主辦索取新連結。", "warn"); return; }
         canEdit = true;
         msg("");
         barEl.hidden = false;
         footEl.hidden = false;
-        if (Array.isArray(o.d.allowed)) {
-          o.d.allowed.forEach(function (n) { chosen[n] = true; });
+        var my = o.d.me;
+        if (my.name && kickerEl) kickerEl.textContent = "POSE REVIEW · " + my.name;
+        if (Array.isArray(my.allowed)) {
+          my.allowed.forEach(function (n) { chosen[n] = true; });
         } else {
           POSES.forEach(function (p) { chosen[p.n] = true; });   // 未設定 = 全部開放
         }
-        savedEl.textContent = o.d.ts ? ("上次儲存：" + new Date(o.d.ts).toLocaleString()) : "未設定過（預設全部開放）";
+        savedEl.textContent = my.ts ? ("上次儲存：" + new Date(my.ts).toLocaleString()) : "未設定過（預設全部開放）";
         paint();
       })
       .catch(function () { msg("連線失敗，請檢查網絡後再試。", "warn"); });

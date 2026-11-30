@@ -176,19 +176,30 @@
 
       <div class="admin-body is-hidden" id="adminBody">
         <div class="admin-block">
-          <h3 class="admin-sub">動作開放 · 女優審批</h3>
-          <p class="admin-hint">未開放嘅動作，客人喺揀相頁完全睇唔到。女優可以用下面條連結自己剔，俾佢條連結就得。</p>
+          <h3 class="admin-sub">女優動作組合</h3>
+          <p class="admin-hint">每位女優可以有自己一組動作。女優經自己條連結剔完，你喺呢度撳「啟用呢個組合」，客人嗰邊嘅揀相頁就即刻跟住變。</p>
+
+          <div class="admin-star-bar">
+            <select class="sug-input admin-star-sel" id="stSel" aria-label="選擇女優"></select>
+            <button class="btn btn-ghost btn-mini" id="stNew" type="button">＋ 新增女優</button>
+            <button class="btn btn-ghost btn-mini" id="stRename" type="button">改名</button>
+            <button class="btn btn-ghost btn-mini" id="stDel" type="button">刪除</button>
+          </div>
+
           <div class="admin-linkrow">
-            <input class="sug-input" id="rvLink" type="text" readonly placeholder="女優審批連結（需先設定 REVIEW_TOKEN）" />
+            <input class="sug-input" id="rvLink" type="text" readonly placeholder="女優審批連結（先新增女優）" />
             <button class="btn btn-ghost btn-mini" id="rvLinkCopy" type="button">複製連結</button>
           </div>
+
           <div class="admin-posetools">
             <span class="admin-count" id="alNum">—</span>
             <button class="btn btn-ghost btn-mini" id="alAll" type="button">全開</button>
             <button class="btn btn-ghost btn-mini" id="alNone" type="button">全關</button>
-            <button class="btn btn-ghost btn-mini" id="alReset" type="button">重設</button>
-            <button class="btn btn-primary btn-mini" id="alSave" type="button">儲存</button>
+            <button class="btn btn-ghost btn-mini" id="alSave" type="button">儲存組合</button>
+            <button class="btn btn-primary btn-mini" id="alActivate" type="button">啟用呢個組合</button>
           </div>
+          <p class="admin-hint admin-active-note" id="alActiveNote"></p>
+
           <div class="admin-poses" id="alGrid"></div>
         </div>
 

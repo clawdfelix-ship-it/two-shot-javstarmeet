@@ -40,7 +40,9 @@
     adminUnlock: $("adminUnlock"), adminLockMsg: $("adminLockMsg"), adminBody: $("adminBody"),
     adminTabs: $("adminTabs"), adminList: $("adminList"), adminLockBtn: $("adminLockBtn"), adminBack: $("adminBack"),
     rvLink: $("rvLink"), rvLinkCopy: $("rvLinkCopy"), alGrid: $("alGrid"), alNum: $("alNum"),
-    alAll: $("alAll"), alNone: $("alNone"), alReset: $("alReset"), alSave: $("alSave"),
+    alAll: $("alAll"), alNone: $("alNone"), alSave: $("alSave"), alActivate: $("alActivate"),
+    alActiveNote: $("alActiveNote"), stSel: $("stSel"), stNew: $("stNew"),
+    stRename: $("stRename"), stDel: $("stDel"),
     wpNote: $("wpNote"), anyCard: null, customAddCard: null,
     customModal: $("customModal"), cmClose: $("cmClose"), cmDrop: $("cmDrop"), cmFile: $("cmFile"),
     cmPreview: $("cmPreview"), cmDropText: $("cmDropText"), cmNote: $("cmNote"),
@@ -1354,20 +1356,73 @@
     t.addEventListener("click", function () { adminFilter = t.dataset.f; renderAdminList(); });
   });
 
-  /* ---- 動作開放（女優審批）：後台可即時開／關，並複製女優連結 ---- */
-  var alSet = null;          // null = 未設限制＝全部開放
+  /* ---- 女優動作組合：後台管理多位女優，每位一組；撳「啟用」後客人前端即刻跟 ---- */
+  var starsList = [];        // [{ id, name, allowed, count, active, link }]
+  var curStarId = "";        // 正在編輯嘅女優 id
+  var activeStar = null;     // { id, name } 或 null（未啟用＝全部開放）
+  var alSet = null;          // 正在編輯嘅組合（null = 未設定＝全部開放）
   var alBusy = false;
 
+  function starById(id) {
+    for (var i = 0; i < starsList.length; i++) { if (starsList[i].id === id) return starsList[i]; }
+    return null;
+  }
   function isAlOpen(n) { return alSet === null || alSet.indexOf(n) !== -1; }
   function alList() {
     return POSES.filter(function (p) { return isAlOpen(p.n); })
       .map(function (p) { return p.n; });
   }
+
   function paintAlNum() {
     if (!el.alNum) return;
-    el.alNum.textContent = "已開放 " + alList().length + " / " + TOTAL + " 個動作" +
-      (alSet === null ? "（未設限制，全部開放）" : "");
+    var s = starById(curStarId);
+    if (!s) { el.alNum.textContent = "未有女優，請先新增"; return; }
+    el.alNum.textContent = s.name + "：" + alList().length + " / " + TOTAL + " 個動作" +
+      (alSet === null ? "（未設定＝全部開放）" : "");
   }
+  function paintAlActive() {
+    if (el.alActiveNote) {
+      el.alActiveNote.textContent = activeStar
+        ? ("目前啟用中：" + activeStar.name + "（客人嗰邊只見到佢嘅組合）")
+        : "目前未啟用任何女優（客人嗰邊見到全部動作）";
+    }
+    if (el.alActivate) {
+      var isCur = !!(curStarId && activeStar && activeStar.id === curStarId);
+      el.alActivate.textContent = isCur ? "停用呢個組合" : "啟用呢個組合";
+      el.alActivate.disabled = !curStarId;
+    }
+  }
+  function paintStarSel() {
+    if (!el.stSel) return;
+    el.stSel.innerHTML = "";
+    if (!starsList.length) {
+      el.stSel.disabled = true;
+      var o0 = document.createElement("option");
+      o0.value = "";
+      o0.textContent = "（未有女優，請先新增）";
+      el.stSel.appendChild(o0);
+      curStarId = "";
+      return;
+    }
+    el.stSel.disabled = false;
+    starsList.forEach(function (s) {
+      var o = document.createElement("option");
+      o.value = s.id;
+      o.textContent = s.name + (s.active ? "　● 啟用中" : "");
+      el.stSel.appendChild(o);
+    });
+    if (!starById(curStarId)) {
+      curStarId = (activeStar && starById(activeStar.id)) ? activeStar.id : starsList[0].id;
+    }
+    el.stSel.value = curStarId;
+  }
+  function paintRstar() {
+    if (!el.rvLink) return;
+    var s = starById(curStarId);
+    el.rvLink.value = s && s.link ? s.link : "";
+  }
+  function paintAlAll() { renderAlGrid(); paintAlNum(); paintStarSel(); paintRstar(); paintAlActive(); }
+
   function renderAlGrid() {
     if (!el.alGrid) return;
     el.alGrid.innerHTML = "";
@@ -1409,9 +1464,14 @@
       .then(function (r) { return r.json().then(function (d) { return { status: r.status, d: d }; }); })
       .then(function (o) {
         if (o.d && o.d.ok) {
-          alSet = Array.isArray(o.d.allowed) ? o.d.allowed.slice() : null;
-          if (el.rvLink) el.rvLink.value = o.d.link || "";
-          renderAlGrid();
+          starsList = Array.isArray(o.d.stars) ? o.d.stars : [];
+          activeStar = o.d.active || null;
+          if (!starById(curStarId)) {
+            curStarId = (activeStar && starById(activeStar.id)) ? activeStar.id : (starsList[0] ? starsList[0].id : "");
+          }
+          var s = starById(curStarId);
+          alSet = s && Array.isArray(s.allowed) ? s.allowed.slice() : null;
+          paintAlAll();
         } else if (o.status === 401) {
           lockAdmin("登入已過期，請重新輸入密碼", true);
         } else if (o.status === 503) {
@@ -1421,46 +1481,131 @@
       .catch(function () {});
   }
 
-  function saveAl(payload, okMsg) {
-    if (alBusy) return;
-    alBusy = true;
-    if (el.alSave) el.alSave.disabled = true;
-    fetch(API_ALLOWED, {
+  function apiAl(payload) {
+    return fetch(API_ALLOWED, {
       method: "POST",
       headers: adminHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(payload)
-    }).then(function (r) { return r.json().then(function (d) { return { status: r.status, d: d }; }); })
-      .then(function (o) {
-        if (o.d && o.d.ok) {
-          alSet = Array.isArray(o.d.allowed) ? o.d.allowed.slice() : null;
-          renderAlGrid();
-          applyAllowed(alSet);
-          toast(okMsg, "gold");
-        } else if (o.status === 401) {
-          lockAdmin("登入已過期，請重新輸入密碼", true);
-        } else if (o.status === 503) {
-          toast("未連接資料庫，暫時未能儲存", "warn");
-        } else if (o.d && o.d.error === "bad_list") {
-          toast("至少要開放 1 個動作", "warn");
-        } else {
-          toast("儲存失敗，請再試", "warn");
-        }
-      })
-      .catch(function () { toast("連線失敗，請再試", "warn"); })
-      .then(function () { alBusy = false; if (el.alSave) el.alSave.disabled = false; });
+    }).then(function (r) { return r.json().then(function (d) { return { status: r.status, d: d }; }); });
   }
+  function alErr(o) {
+    if (o.status === 401) { lockAdmin("登入已過期，請重新輸入密碼", true); return; }
+    if (o.status === 503) { toast("未連接資料庫，暫時未能儲存", "warn"); return; }
+    var e = o.d && o.d.error;
+    if (e === "bad_list") { toast("至少要開放 1 個動作", "warn"); return; }
+    if (e === "bad_name") { toast("名唔可以空白", "warn"); return; }
+    if (e === "not_found") { toast("搵唔到呢位女優", "warn"); return; }
+    toast("操作失敗，請再試", "warn");
+  }
+  function alRun(fn) {
+    if (alBusy) return;
+    alBusy = true;
+    fn().catch(function () { toast("連線失敗，請再試", "warn"); })
+      .then(function () { alBusy = false; });
+  }
+  function adoptStars(o) {
+    if (o.d && Array.isArray(o.d.stars)) starsList = o.d.stars;
+    if (o.d && ("active" in o.d)) activeStar = o.d.active || null;
+  }
+
+  if (el.stSel) el.stSel.addEventListener("change", function () {
+    curStarId = el.stSel.value;
+    var s = starById(curStarId);
+    alSet = s && Array.isArray(s.allowed) ? s.allowed.slice() : null;
+    renderAlGrid(); paintAlNum(); paintRstar(); paintAlActive();
+  });
+
+  if (el.stNew) el.stNew.addEventListener("click", function () {
+    var name = window.prompt("新增女優 — 輸入女優名：");
+    if (name === null) return;
+    name = String(name).trim();
+    if (!name) { toast("名唔可以空白", "warn"); return; }
+    alRun(function () {
+      return apiAl({ action: "create", name: name }).then(function (o) {
+        if (o.d && o.d.ok) {
+          adoptStars(o);
+          if (o.d.star) curStarId = o.d.star.id;
+          var s = starById(curStarId);
+          alSet = s && Array.isArray(s.allowed) ? s.allowed.slice() : null;
+          paintAlAll();
+          toast("已新增女優：" + name + " \u2713 記得複製連結俾佢", "gold");
+        } else alErr(o);
+      });
+    });
+  });
+
+  if (el.stRename) el.stRename.addEventListener("click", function () {
+    var s = starById(curStarId);
+    if (!s) { toast("請先新增女優", "warn"); return; }
+    var name = window.prompt("改名 — 輸入新名：", s.name);
+    if (name === null) return;
+    name = String(name).trim();
+    if (!name) { toast("名唔可以空白", "warn"); return; }
+    alRun(function () {
+      return apiAl({ action: "rename", id: s.id, name: name }).then(function (o) {
+        if (o.d && o.d.ok) { adoptStars(o); paintAlAll(); toast("已改名 \u2713", "gold"); }
+        else alErr(o);
+      });
+    });
+  });
+
+  if (el.stDel) el.stDel.addEventListener("click", function () {
+    var s = starById(curStarId);
+    if (!s) { toast("請先新增女優", "warn"); return; }
+    if (!window.confirm("確定刪除「" + s.name + "」？佢條連結會即刻失效。")) return;
+    alRun(function () {
+      return apiAl({ action: "delete", id: s.id }).then(function (o) {
+        if (o.d && o.d.ok) {
+          adoptStars(o);
+          curStarId = "";
+          if (activeStar && activeStar.id === s.id) applyAllowed(null);
+          paintAlAll();
+          toast("已刪除「" + s.name + "」", "gold");
+        } else alErr(o);
+      });
+    });
+  });
+
+  if (el.alSave) el.alSave.addEventListener("click", function () {
+    var s = starById(curStarId);
+    if (!s) { toast("請先新增女優", "warn"); return; }
+    var list = alList();
+    if (!list.length) { toast("至少要開放 1 個動作", "warn"); return; }
+    alRun(function () {
+      return apiAl({ id: s.id, allowed: list }).then(function (o) {
+        if (o.d && o.d.ok) {
+          adoptStars(o);
+          alSet = list.slice();
+          paintAlAll();
+          if (activeStar && activeStar.id === s.id) applyAllowed(alSet);
+          toast("已儲存「" + s.name + "」嘅組合 \u2713", "gold");
+        } else alErr(o);
+      });
+    });
+  });
+
+  if (el.alActivate) el.alActivate.addEventListener("click", function () {
+    var s = starById(curStarId);
+    if (!s) { toast("請先新增女優", "warn"); return; }
+    var isCur = !!(activeStar && activeStar.id === s.id);
+    alRun(function () {
+      return apiAl(isCur ? { action: "deactivate" } : { action: "activate", id: s.id }).then(function (o) {
+        if (o.d && o.d.ok) {
+          adoptStars(o);
+          applyAllowed(o.d.allowed);
+          paintAlAll();
+          toast(isCur ? "已停用（客人見到全部動作）" : ("已啟用「" + s.name + "」\u2713 客人嗰邊已更新"), "gold");
+        } else alErr(o);
+      });
+    });
+  });
 
   if (el.alAll) el.alAll.addEventListener("click", function () { alSet = null; renderAlGrid(); });
   if (el.alNone) el.alNone.addEventListener("click", function () { alSet = []; renderAlGrid(); });
-  if (el.alReset) el.alReset.addEventListener("click", function () { saveAl({ reset: true }, "已重設：全部動作開放 \u2713"); });
-  if (el.alSave) el.alSave.addEventListener("click", function () {
-    var list = alList();
-    if (!list.length) { toast("至少要開放 1 個動作", "warn"); return; }
-    saveAl({ allowed: list }, "已儲存 \u2713 揀相頁已更新");
-  });
+
   if (el.rvLinkCopy) el.rvLinkCopy.addEventListener("click", function () {
     var v = el.rvLink ? el.rvLink.value : "";
-    if (!v) { toast("未設定女優連結（請喺 Vercel 加 REVIEW_TOKEN）", "warn"); return; }
+    if (!v) { toast("先新增女優先有連結", "warn"); return; }
     var done = function () { toast("已複製女優連結 \u2713", "gold"); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(v).then(done, function () { el.rvLink.select(); });

@@ -1027,6 +1027,16 @@ body.view-suggest #pickSection { display: none; }
   font-weight: 600;
 }
 .admin-block .admin-hint { margin-bottom: 12px; }
+.admin-star-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.admin-star-sel { flex: 1 1 200px; min-width: 0; cursor: pointer; }
+.admin-active-note { margin-bottom: 12px; }
+.admin-active-note::before { content: "\25CF  "; color: var(--gold); }
 .admin-linkrow { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
 .admin-linkrow .sug-input { flex: 1 1 260px; min-width: 0; }
 .admin-posetools {
