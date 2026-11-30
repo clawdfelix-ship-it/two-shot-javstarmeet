@@ -31,6 +31,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         <span>粉絲建議</span>
       </button>
+      <button class="pill-btn" id="lposeBtn" type="button" aria-label="睇 LPOSE 動作集">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+        <span>LPOSE</span>
+      </button>
       <a class="pill-btn" href="lottery.html" aria-label="抽卡動作">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2 4.6 4.8.4-3.6 3.2 1 4.8L12 13l-4.2 2.6 1-4.8L5.2 7.6l4.8-.4Z"/></svg>
         <span>抽卡動作</span>
@@ -156,6 +160,19 @@
       </div>
     </section>
 
+    <!-- LPOSE LIBRARY · 對比重覆 -->
+    <section class="wish-page is-hidden" id="lposePage">
+      <div class="wish-page-head">
+        <p class="kicker">LPOSE LIBRARY</p>
+        <h2>LPOSE 動作集 · 對比重覆</h2>
+        <p class="lead">另有 <em id="lpCount">0</em> 個 LPOSE 動作。同上面 73 個對比下，睇吓有冇重覆。撳卡片睇大圖。</p>
+      </div>
+      <div class="grid" id="lpGrid"></div>
+      <div class="wish-page-actions">
+        <button class="btn btn-ghost" id="lpBack" type="button">返去揀動作</button>
+      </div>
+    </section>
+
     <!-- ADMIN · 審批（隱藏頁，網址 #admin） -->
     <section class="wish-page is-hidden" id="adminPage">
       <div class="wish-page-head">
@@ -247,6 +264,7 @@
   <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
 
   <script src="poses.js"></script>
+  <script src="lottery.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

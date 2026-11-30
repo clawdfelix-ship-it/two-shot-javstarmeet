@@ -1059,6 +1059,8 @@ a.pill-btn:hover { color: var(--text); }
 
 /* responsive ------------------------------------------------- */
 @media (max-width: 620px) {
+  .brand-text { display: none; }
+  .brand { gap: 0; }
   .brand-text small { display: none; }
   .wish-btn span { display: none; }
   .pill-btn span { display: none; }
