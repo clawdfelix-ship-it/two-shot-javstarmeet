@@ -12,3 +12,7 @@ dist/
 
 # logs
 *.log
+.env*.local
+
+# 印刷用大圖（80 張 PNG / ~83MB），唔上 GitHub / Vercel
+PRINT/
