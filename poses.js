@@ -1,4 +1,4 @@
-// Auto-generated pose manifest — Final_Pose 73 poses + 7 抽出嘅 LPOSE = 80 poses
+// Auto-generated pose manifest — FINAL/POSE 80 poses
 window.POSES = [
   { n: 1, thumb: "poses/thumb/001.webp", full: "poses/full/001.webp" },
   { n: 2, thumb: "poses/thumb/002.webp", full: "poses/full/002.webp" },
@@ -73,12 +73,11 @@ window.POSES = [
   { n: 71, thumb: "poses/thumb/071.webp", full: "poses/full/071.webp" },
   { n: 72, thumb: "poses/thumb/072.webp", full: "poses/full/072.webp" },
   { n: 73, thumb: "poses/thumb/073.webp", full: "poses/full/073.webp" },
-  // ↓ 由 Lottery_pose 隨機抽出 7 張，併入一般動作
-  { n: 74, thumb: "poses/lottery/thumb/017.webp", full: "poses/lottery/full/017.webp" },
-  { n: 75, thumb: "poses/lottery/thumb/027.webp", full: "poses/lottery/full/027.webp" },
-  { n: 76, thumb: "poses/lottery/thumb/016.webp", full: "poses/lottery/full/016.webp" },
-  { n: 77, thumb: "poses/lottery/thumb/032.webp", full: "poses/lottery/full/032.webp" },
-  { n: 78, thumb: "poses/lottery/thumb/040.webp", full: "poses/lottery/full/040.webp" },
-  { n: 79, thumb: "poses/lottery/thumb/042.webp", full: "poses/lottery/full/042.webp" },
-  { n: 80, thumb: "poses/lottery/thumb/004.webp", full: "poses/lottery/full/004.webp" },
+  { n: 74, thumb: "poses/thumb/074.webp", full: "poses/full/074.webp" },
+  { n: 75, thumb: "poses/thumb/075.webp", full: "poses/full/075.webp" },
+  { n: 76, thumb: "poses/thumb/076.webp", full: "poses/full/076.webp" },
+  { n: 77, thumb: "poses/thumb/077.webp", full: "poses/full/077.webp" },
+  { n: 78, thumb: "poses/thumb/078.webp", full: "poses/full/078.webp" },
+  { n: 79, thumb: "poses/thumb/079.webp", full: "poses/full/079.webp" },
+  { n: 80, thumb: "poses/thumb/080.webp", full: "poses/full/080.webp" },
 ];

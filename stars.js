@@ -1,5 +1,5 @@
-// Auto-generated star pose manifest — STAR POSE（獨立編號 001–027）
-// 來源：ai/2026-12-01-star-duo（19） + ai/2026-12-01-new-duo（8）
+// Auto-generated star pose manifest — STAR POSE（獨立編號 001–036）
+// 來源：FINAL/STAR_POSE（36）
 window.STAR_POSES = [
   { n: 1, thumb: "poses/star/thumb/001.webp", full: "poses/star/full/001.webp" },
   { n: 2, thumb: "poses/star/thumb/002.webp", full: "poses/star/full/002.webp" },
@@ -28,4 +28,13 @@ window.STAR_POSES = [
   { n: 25, thumb: "poses/star/thumb/025.webp", full: "poses/star/full/025.webp" },
   { n: 26, thumb: "poses/star/thumb/026.webp", full: "poses/star/full/026.webp" },
   { n: 27, thumb: "poses/star/thumb/027.webp", full: "poses/star/full/027.webp" },
+  { n: 28, thumb: "poses/star/thumb/028.webp", full: "poses/star/full/028.webp" },
+  { n: 29, thumb: "poses/star/thumb/029.webp", full: "poses/star/full/029.webp" },
+  { n: 30, thumb: "poses/star/thumb/030.webp", full: "poses/star/full/030.webp" },
+  { n: 31, thumb: "poses/star/thumb/031.webp", full: "poses/star/full/031.webp" },
+  { n: 32, thumb: "poses/star/thumb/032.webp", full: "poses/star/full/032.webp" },
+  { n: 33, thumb: "poses/star/thumb/033.webp", full: "poses/star/full/033.webp" },
+  { n: 34, thumb: "poses/star/thumb/034.webp", full: "poses/star/full/034.webp" },
+  { n: 35, thumb: "poses/star/thumb/035.webp", full: "poses/star/full/035.webp" },
+  { n: 36, thumb: "poses/star/thumb/036.webp", full: "poses/star/full/036.webp" },
 ];
