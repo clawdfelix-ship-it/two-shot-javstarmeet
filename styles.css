@@ -244,6 +244,8 @@ main {
   font-size: clamp(21px, 3.4vw, 28px);
 }
 .panel-head p { margin: 8px 0 0; color: var(--muted); font-size: 13.5px; }
+.panel-head .panel-note { margin: 6px 0 0; color: var(--gold-soft); }
+.panel-head .panel-note b { color: var(--gold); font-weight: 700; }
 
 /* quantity chips -------------------------------------------- */
 .chips {
