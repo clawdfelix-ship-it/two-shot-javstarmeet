@@ -21,7 +21,7 @@
     brandHome: $("brandHome"),
     wishBtn: $("wishBtn"), wishCount: $("wishCount"),
     qtyChips: $("qtyChips"), startBtn: $("startBtn"), qtyHint: $("qtyHint"),
-    pickSection: $("pickSection"), poseGrid: $("poseGrid"),
+    pickSection: $("pickSection"), poseGrid: $("poseGrid"), sortBar: $("sortBar"),
     pickedNum: $("pickedNum"), targetNum: $("targetNum"), progressFill: $("progressFill"),
     clearBtn: $("clearBtn"), gachaBtn: $("gachaBtn"), doneBtn: $("doneBtn"),
     drawer: $("drawer"), drawerSub: $("drawerSub"), wishList: $("wishList"), drawerDoneBtn: $("drawerDoneBtn"),
@@ -270,6 +270,53 @@
   }
 
   function cardOf(n) { return el.poseGrid.querySelector('.card[data-n="' + n + '"]'); }
+
+  /* ---- 排序：順序（編號）/ 受歡迎（票數）；「女優隨意」同「自訂動作」固定最後 ---- */
+  var sortMode = "order";
+  function applySort() {
+    var grid = el.poseGrid;
+    if (!grid) return;
+    var poses = [], others = [];
+    Array.prototype.forEach.call(grid.children, function (c) {
+      var n = c.dataset ? parseInt(c.dataset.n, 10) : NaN;
+      if (c.classList.contains("card") && !isNaN(n) && !isAny(n) && !c.classList.contains("card-custom")) {
+        poses.push(c);
+      } else {
+        others.push(c);
+      }
+    });
+    poses.sort(function (a, b) {
+      var na = parseInt(a.dataset.n, 10), nb = parseInt(b.dataset.n, 10);
+      if (sortMode === "popular") {
+        var d = votesOf(nb) - votesOf(na);
+        if (d) return d;
+      }
+      return na - nb;
+    });
+    var frag = document.createDocumentFragment();
+    poses.forEach(function (c) { frag.appendChild(c); });
+    others.forEach(function (c) { frag.appendChild(c); });
+    grid.appendChild(frag);
+  }
+
+  function paintSortBar() {
+    if (!el.sortBar) return;
+    Array.prototype.forEach.call(el.sortBar.querySelectorAll(".sort-btn"), function (b) {
+      var on = b.dataset.sort === sortMode;
+      b.classList.toggle("is-on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+
+  if (el.sortBar) {
+    Array.prototype.forEach.call(el.sortBar.querySelectorAll(".sort-btn"), function (btn) {
+      btn.addEventListener("click", function () {
+        sortMode = btn.dataset.sort === "popular" ? "popular" : "order";
+        paintSortBar();
+        applySort();
+      });
+    });
+  }
 
   /* 「女優隨意」獨立卡：同 POSE 卡一樣，可重複揀（上限 = 總數量） */
   function buildAnyCard() {
@@ -893,6 +940,7 @@
         Object.keys(d.votes).forEach(function (k) { vote.counts[k] = Number(d.votes[k]) || 0; });
         saveVoteLocal();
         paintAllVotes();
+        applySort();
       })
       .catch(function () {});
   }
@@ -1629,6 +1677,7 @@
     el.customAddCard = null;
     buildGrid();
     renderCustomGrid();
+    applySort();
     visPoses().forEach(function (p) { paintCard(p.n); });
     paintAnyCard();
     paintCustomCards();
@@ -1681,6 +1730,7 @@
   buildChips();
   buildGrid();
   renderCustomGrid();
+  applySort();
   if (state.count) {
     Array.prototype.forEach.call(el.qtyChips.children, function (c) {
       c.classList.toggle("is-on", parseInt(c.dataset.q, 10) === state.count);

@@ -365,6 +365,26 @@ main {
 .toolbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .toolbar-right .btn { padding: 11px 18px; }
 
+/* sort control ----------------------------------------------- */
+.sortbar { display: flex; align-items: center; gap: 7px; margin-top: 13px; flex-wrap: wrap; }
+.sort-label { font-size: 10.5px; letter-spacing: 0.22em; color: var(--muted-2); margin-right: 2px; }
+.sort-btn {
+  padding: 6px 13px;
+  border-radius: 999px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--muted);
+  transition: border-color .16s, color .16s, background .16s;
+}
+.sort-btn:hover { border-color: var(--line-strong); color: var(--text); }
+.sort-btn.is-on {
+  border-color: var(--gold);
+  color: #180a0e;
+  background: linear-gradient(160deg, var(--gold-soft), var(--gold));
+}
+
 /* pose grid -------------------------------------------------- */
 .grid {
   display: grid;
