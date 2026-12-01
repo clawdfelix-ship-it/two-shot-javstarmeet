@@ -240,7 +240,12 @@
 
   el.startBtn.addEventListener("click", function () {
     el.pickSection.classList.remove("is-hidden");
-    el.pickSection.scrollIntoView({ behavior: "smooth", block: "start" });
+    // 揀夠 3 張或以上 = 有星星 POSE 解鎖 → 直接捲去星星區
+    if (state.count >= 3 && el.starZone) {
+      el.starZone.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      el.pickSection.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
     toast("開始揀動作啦！撳卡片加入 Wishlist", "gold");
   });
 

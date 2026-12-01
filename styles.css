@@ -581,6 +581,7 @@ main {
   margin-top: 46px;
   padding-top: 30px;
   border-top: 1px solid var(--line);
+  scroll-margin-top: 78px; /* 避免被 sticky topbar 遮住 */
 }
 .star-zone-head { margin-bottom: 16px; }
 .star-zone-kicker {
