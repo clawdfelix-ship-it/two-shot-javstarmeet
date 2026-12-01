@@ -229,18 +229,8 @@
   var ZOOM_SVG = '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>';
   var HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 4.6 13a4.9 4.9 0 0 1 7-6.9l.4.4.4-.4a4.9 4.9 0 0 1 7 6.9Z"/></svg>';
 
-  function shuffle(arr) {
-    for (var i = arr.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * (i + 1));
-      var t = arr[i]; arr[i] = arr[j]; arr[j] = t;
-    }
-    return arr;
-  }
-
   function buildGrid() {
     var cards = [];
-    cards.push(buildAnyCard());
-    cards.push(buildCustomAddCard());
     visPoses().forEach(function (p) {
       var card = document.createElement("div");
       card.className = "card";
@@ -271,8 +261,9 @@
       voteBtn.addEventListener("keydown", function (e) { e.stopPropagation(); });
       cards.push(card);
     });
-    /* 「女優隨意」同「＋加自訂動作」卡隨機散落喺格入面，唔一定排頭 */
-    shuffle(cards);
+    /* 排序：POSE 按編號順序；「女優隨意」同「＋加自訂動作」放最後 */
+    cards.push(buildAnyCard());
+    cards.push(buildCustomAddCard());
     var frag = document.createDocumentFragment();
     cards.forEach(function (c) { frag.appendChild(c); });
     el.poseGrid.appendChild(frag);
