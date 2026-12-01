@@ -3,23 +3,23 @@
    女優動作組合 + 當前啟用
    ------------------------------------------------------------
    資料：
-     jvm:stars   { "<id>": { id, name, token, allowed:[n..]|null, ts, by } }
+     jvm:stars   { "<id>": { id, name, token, allowed:[n..]|null, allowedStar:[n..]|null, ts, by } }
      jvm:active  "<id>"（當前啟用嘅女優；冇 / 唔存在＝全部開放）
 
    GET
-     公開（客人）：{ ok, allowed }            ← 當前啟用女優嘅組合（前端只用呢個）
-     女優（?t=）  ：{ ok, canEdit, me }        ← 自己嗰組
-     後台（admin） ：{ ok, canEdit, active, stars:[{id,name,allowed,count,active,link}] }
+     公開（客人）：{ ok, allowed, allowedStar }   ← 當前啟用女優嘅組合（前端只用呢個）
+     女優（?t=）  ：{ ok, canEdit, me }            ← 自己嗰組
+     後台（admin） ：{ ok, canEdit, active, stars:[{id,name,allowed,allowedStar,count,active,link}] }
 
    POST
-     女優本人：{ allowed:[n..] }               → 寫入自己嗰組
+     女優本人：{ allowed:[n..], allowedStar:[n..] }  → 寫入自己嗰組
      後台：
        { action:"create", name }              → 新增女優
        { action:"rename", id, name }
        { action:"delete", id }
        { action:"activate", id }              → 啟用（客人前端即刻跟）
        { action:"deactivate" }                → 停用（回復全部開放）
-       { id, allowed:[n..] }                  → 設定某女優組合
+       { id, allowed:[n..], allowedStar:[n..] } → 設定某女優組合
    ============================================================ */
 var crypto = require("crypto");
 
@@ -76,6 +76,22 @@ function cleanList(arr) {
   return out;
 }
 
+/* 星星 POSE 開放清單：可以係空陣列（＝一個都唔開放），並存時用星星自身編號 1..999 */
+function cleanStarList(arr) {
+  if (!Array.isArray(arr)) return null;
+  var seen = {};
+  var out = [];
+  for (var i = 0; i < arr.length; i++) {
+    var n = parseInt(arr[i], 10);
+    if (!isFinite(n) || n < 1 || n > 999) continue;
+    if (seen[n]) continue;
+    seen[n] = 1;
+    out.push(n);
+  }
+  out.sort(function (a, b) { return a - b; });
+  return out;
+}
+
 async function getStars() {
   var raw = await redis(["GET", KEY_STARS]);
   if (!raw) return {};
@@ -105,6 +121,7 @@ function starOut(s, base, activeId) {
     id: s.id,
     name: s.name,
     allowed: list,
+    allowedStar: Array.isArray(s.allowedStar) ? s.allowedStar : null,
     count: list ? list.length : null,
     active: s.id === activeId,
     link: base ? base + "/review.html?t=" + encodeURIComponent(s.token) : "",
@@ -138,6 +155,7 @@ module.exports = async function handler(req, res) {
       var out = {
         ok: true,
         allowed: cur ? (Array.isArray(cur.allowed) ? cur.allowed : null) : null,
+        allowedStar: cur ? (Array.isArray(cur.allowedStar) ? cur.allowedStar : null) : null,
         ts: cur ? (cur.ts || 0) : 0,
         canEdit: !!(admin || self),
         active: cur ? { id: cur.id, name: cur.name } : null,
@@ -150,6 +168,7 @@ module.exports = async function handler(req, res) {
           id: self.id,
           name: self.name,
           allowed: Array.isArray(self.allowed) ? self.allowed : null,
+          allowedStar: Array.isArray(self.allowedStar) ? self.allowedStar : null,
           count: Array.isArray(self.allowed) ? self.allowed.length : null,
           ts: self.ts || 0,
         };
@@ -167,12 +186,22 @@ module.exports = async function handler(req, res) {
         var myList = cleanList(body.allowed);
         if (!myList || !myList.length) return res.status(400).json({ ok: false, error: "bad_list" });
         stars[self.id].allowed = myList;
+        if (Array.isArray(body.allowedStar)) {
+          stars[self.id].allowedStar = cleanStarList(body.allowedStar);
+        }
         stars[self.id].ts = Date.now();
         stars[self.id].by = "review";
         await saveStars(stars);
         return res.status(200).json({
           ok: true,
-          me: { id: self.id, name: self.name, allowed: myList, count: myList.length, ts: stars[self.id].ts },
+          me: {
+            id: self.id,
+            name: self.name,
+            allowed: myList,
+            allowedStar: Array.isArray(stars[self.id].allowedStar) ? stars[self.id].allowedStar : null,
+            count: myList.length,
+            ts: stars[self.id].ts,
+          },
         });
       }
 
@@ -234,6 +263,7 @@ module.exports = async function handler(req, res) {
         return res.status(200).json({
           ok: true,
           allowed: Array.isArray(s2.allowed) ? s2.allowed : null,
+          allowedStar: Array.isArray(s2.allowedStar) ? s2.allowedStar : null,
           active: { id: s2.id, name: s2.name },
           stars: allStars(stars, b, aid),
         });
@@ -241,15 +271,20 @@ module.exports = async function handler(req, res) {
 
       if (action === "deactivate") {
         await redis(["DEL", KEY_ACTIVE]);
-        return res.status(200).json({ ok: true, allowed: null, active: null, stars: allStars(stars, b, "") });
+        return res.status(200).json({ ok: true, allowed: null, allowedStar: null, active: null, stars: allStars(stars, b, "") });
       }
 
-      if (Array.isArray(body.allowed)) {
+      if (Array.isArray(body.allowed) || Array.isArray(body.allowedStar)) {
         var tid = String(body.id || "");
         if (!tid || !stars[tid]) return res.status(404).json({ ok: false, error: "not_found" });
-        var l2 = cleanList(body.allowed);
-        if (!l2 || !l2.length) return res.status(400).json({ ok: false, error: "bad_list" });
-        stars[tid].allowed = l2;
+        if (Array.isArray(body.allowed)) {
+          var l2 = cleanList(body.allowed);
+          if (!l2 || !l2.length) return res.status(400).json({ ok: false, error: "bad_list" });
+          stars[tid].allowed = l2;
+        }
+        if (Array.isArray(body.allowedStar)) {
+          stars[tid].allowedStar = cleanStarList(body.allowedStar);
+        }
         stars[tid].ts = Date.now();
         stars[tid].by = "admin";
         await saveStars(stars);

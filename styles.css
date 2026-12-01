@@ -574,6 +574,56 @@ main {
 }
 .card-any .card-count[hidden] { display: none; }
 
+/* 星星 POSE · 需解鎖區 --------------------------------------- */
+.star-zone {
+  margin-top: 46px;
+  padding-top: 30px;
+  border-top: 1px solid var(--line);
+}
+.star-zone-head { margin-bottom: 16px; }
+.star-zone-kicker {
+  display: inline-block;
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.3em;
+  color: var(--gold);
+  margin-bottom: 6px;
+}
+.star-zone-head h3 {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: clamp(20px, 3vw, 26px);
+  font-weight: 600;
+  color: var(--gold-soft);
+}
+.star-zone-note { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+.star-zone-note .hl { color: var(--gold-soft); font-weight: 700; }
+.star-zone.is-locked .star-grid { opacity: 0.45; filter: grayscale(0.65); }
+.star-zone.is-locked .star-zone-note { color: var(--wine); }
+
+/* 星星卡：未解鎖時顯示鎖頭，撳唔到 */
+.card.is-locked { cursor: not-allowed; }
+.card.is-locked img { filter: brightness(0.6) grayscale(0.5); }
+.card.is-locked:hover { transform: none; border-color: var(--line); box-shadow: none; }
+.card.is-locked:hover img { transform: none; }
+.card-lock {
+  display: none;
+  position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  width: 42px; height: 42px;
+  border-radius: 50%;
+  background: rgba(8, 8, 10, 0.72);
+  border: 1px solid var(--line-strong);
+  align-items: center; justify-content: center;
+  font-size: 19px; line-height: 1;
+}
+.card-lock svg { width: 19px; height: 19px; fill: none; stroke: var(--gold-soft); stroke-width: 1.8; }
+.card.is-locked .card-lock { display: flex; }
+.card.is-locked .card-check,
+.card.is-locked .card-zoom,
+.card.is-locked .card-vote { display: none; }
+.card-star .card-tag em { color: var(--gold); }
+.card-star .card-tag b { font-size: 17px; }
+
 .pose-any-art {
   display: grid; place-items: center;
   width: 100%; aspect-ratio: 2 / 3;
@@ -1045,6 +1095,13 @@ body.view-suggest #pickSection { display: none; }
   font-family: var(--font-display);
   font-size: 17px;
   font-weight: 600;
+}
+.admin-sub2 {
+  margin: 24px 0 6px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--gold-soft);
 }
 .admin-block .admin-hint { margin-bottom: 12px; }
 .admin-star-bar {

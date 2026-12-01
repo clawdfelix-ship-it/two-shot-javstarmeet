@@ -7,6 +7,9 @@
 
   var POSES = window.POSES || [];
   var TOTAL = POSES.length;
+  var STARS = window.STAR_POSES || [];      // 星星 POSE（獨立編號 1..STAR_TOTAL）
+  var STAR_TOTAL = STARS.length;
+  var STAR_BASE = 1000;                     // 星星 POSE 內部編號 = STAR_BASE + 索引（避免同 1–80 撞）
   var MAX_QTY = 12;
   var STORE_KEY = "javstar_pose_picker_v1";
 
@@ -22,6 +25,7 @@
     wishBtn: $("wishBtn"), wishCount: $("wishCount"),
     qtyChips: $("qtyChips"), startBtn: $("startBtn"), qtyHint: $("qtyHint"),
     pickSection: $("pickSection"), poseGrid: $("poseGrid"), sortBar: $("sortBar"),
+    starZone: $("starZone"), starGrid: $("starGrid"), starZoneNote: $("starZoneNote"),
     pickedNum: $("pickedNum"), targetNum: $("targetNum"), progressFill: $("progressFill"),
     clearBtn: $("clearBtn"), gachaBtn: $("gachaBtn"), doneBtn: $("doneBtn"),
     drawer: $("drawer"), drawerSub: $("drawerSub"), wishList: $("wishList"), drawerDoneBtn: $("drawerDoneBtn"),
@@ -43,6 +47,7 @@
     alAll: $("alAll"), alNone: $("alNone"), alSave: $("alSave"), alActivate: $("alActivate"),
     alActiveNote: $("alActiveNote"), stSel: $("stSel"), stNew: $("stNew"),
     stRename: $("stRename"), stDel: $("stDel"),
+    alStarGrid: $("alStarGrid"), alStarNum: $("alStarNum"), alStarAll: $("alStarAll"), alStarNone: $("alStarNone"),
     wpNote: $("wpNote"), anyCard: null, customAddCard: null,
     customModal: $("customModal"), cmClose: $("cmClose"), cmDrop: $("cmDrop"), cmFile: $("cmFile"),
     cmPreview: $("cmPreview"), cmDropText: $("cmDropText"), cmNote: $("cmNote"),
@@ -55,11 +60,18 @@
   function pad(n) { return String(n).padStart(3, "0"); }
   function isAny(n) { return n === ANY_N; }
   function isCustom(n) { return n === CUSTOM_N; }
-  function pose(n) { return isAny(n) ? null : POSES[n - 1]; }
+  function isStar(n) { return n >= STAR_BASE; }
+  function starIdx(n) { return n - STAR_BASE; }
+  function starPose(n) { return STARS[starIdx(n) - 1]; }
+  function pose(n) { return isAny(n) ? null : (isStar(n) ? starPose(n) : POSES[n - 1]); }
   function nextKey() { return state.seq++; }
   function countOf(n) { return state.picked.filter(function (it) { return it.n === n; }).length; }
   function isPicked(n) { return countOf(n) > 0; }
-  function label(n) { return isAny(n) ? "女優隨意" : "POSE " + pad(n); }
+  function label(n) {
+    if (isAny(n)) return "女優隨意";
+    if (isStar(n)) return "星星 POSE " + pad(starIdx(n));
+    return "POSE " + pad(n);
+  }
   function mediaHtml(n, full) {
     if (isAny(n)) return '<span class="pose-any-art" aria-hidden="true">?</span>';
     var p = pose(n);
@@ -72,6 +84,12 @@
   function isAllowed(n) { return allowedSet === null || allowedSet.indexOf(n) !== -1; }
   function visPoses() {
     return POSES.filter(function (p) { return isAllowed(p.n); });
+  }
+  /* 星星 POSE 開放清單（同女優組合一齊審批）：null = 全部開放 */
+  var starAllowedSet = null;
+  function isStarAllowed(i) { return starAllowedSet === null || starAllowedSet.indexOf(i) !== -1; }
+  function visStars() {
+    return STARS.filter(function (p) { return isStarAllowed(p.n); });
   }
 
   /* ---- 自訂動作：state.custom 係「相片庫」，state.picked 用 CUSTOM_N 引用佢 ---- */
@@ -209,6 +227,7 @@
       state.picked = state.picked.slice(0, v);
       toast("數量改細，已自動移除多出嘅動作", "warn");
     }
+    if (enforceStarLimit()) toast("數量改細，已移除超出上限嘅星星 POSE", "warn");
     Array.prototype.forEach.call(el.qtyChips.children, function (c) {
       c.classList.toggle("is-on", parseInt(c.dataset.q, 10) === v);
     });
@@ -228,6 +247,7 @@
   /* ---- STEP 2 : pose grid ---- */
   var ZOOM_SVG = '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>';
   var HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 4.6 13a4.9 4.9 0 0 1 7-6.9l.4.4.4-.4a4.9 4.9 0 0 1 7 6.9Z"/></svg>';
+  var LOCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>';
 
   function buildGrid() {
     var cards = [];
@@ -369,6 +389,7 @@
 
   function paintCard(n) {
     if (isAny(n)) { paintAnyCard(); return; }
+    if (isStar(n)) { paintStarCard(n); return; }
     var c = cardOf(n);
     if (!c) return;
     var on = isPicked(n);
@@ -395,6 +416,122 @@
     void c.offsetWidth;
     c.classList.add("is-flash");
     c.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  /* ---- 星星 POSE · 需解鎖區 ----
+     解鎖門檻跟「目標張數」(state.count)：>=5 任意揀；3–4 只可揀 1 個；<3 全鎖 */
+  function starPickLimit() {
+    if (state.count >= 5) return Infinity;   // 任意揀
+    if (state.count >= 3) return 1;          // 只可揀 1 個
+    return 0;                                // 未解鎖
+  }
+  function starPickCount() {
+    return state.picked.filter(function (it) { return isStar(it.n); }).length;
+  }
+  function isStarSelectable(n) {
+    var lim = starPickLimit();
+    if (lim === 0) return false;
+    if (isPicked(n)) return true;            // 已揀咗嘅一定可以取消
+    return starPickCount() < lim;
+  }
+  /* 張數改細／開放清單收窄後，移除超出上限嘅星星 POSE */
+  function enforceStarLimit() {
+    var lim = starPickLimit();
+    if (lim === Infinity) return false;
+    var keys = state.picked.filter(function (it) { return isStar(it.n); })
+      .map(function (it) { return it.k; });
+    if (keys.length <= lim) return false;
+    var drop = keys.slice(lim);
+    drop.forEach(function (k) { delete state.shot[k]; });
+    state.picked = state.picked.filter(function (it) { return drop.indexOf(it.k) === -1; });
+    return true;
+  }
+
+  function starCardOf(n) {
+    return el.starGrid ? el.starGrid.querySelector('.card[data-n="' + n + '"]') : null;
+  }
+  function paintStarCard(n) {
+    var c = starCardOf(n);
+    if (!c) return;
+    var on = isPicked(n);
+    var locked = !isStarSelectable(n);
+    c.classList.toggle("is-picked", on);
+    c.classList.toggle("is-locked", locked);
+    c.setAttribute("aria-pressed", on ? "true" : "false");
+    c.setAttribute("tabindex", locked ? "-1" : "0");
+  }
+
+  function buildStarGrid() {
+    if (!el.starGrid) return;
+    el.starGrid.innerHTML = "";
+    var frag = document.createDocumentFragment();
+    visStars().forEach(function (p) {
+      var n = STAR_BASE + p.n;
+      var card = document.createElement("div");
+      card.className = "card card-star";
+      card.dataset.n = n;
+      card.setAttribute("role", "button");
+      card.setAttribute("tabindex", "0");
+      card.setAttribute("aria-pressed", "false");
+      card.innerHTML =
+        '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="' + label(n) + '">' +
+        '<span class="card-check">\u2713</span>' +
+        '<span class="card-lock" aria-hidden="true">' + LOCK_SVG + "</span>" +
+        '<span class="card-zoom" role="button" tabindex="0" aria-label="睇大圖">' + ZOOM_SVG + "</span>" +
+        '<span class="card-foot">' +
+          '<span class="card-tag"><em>\u2605</em><b>' + pad(p.n) + "</b></span>" +
+        "</span>";
+      card.addEventListener("click", function () { toggleStarPick(n); });
+      card.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleStarPick(n); }
+      });
+      var zoom = card.querySelector(".card-zoom");
+      zoom.addEventListener("click", function (e) { e.stopPropagation(); openLightbox(n); });
+      zoom.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); e.preventDefault(); openLightbox(n); }
+      });
+      frag.appendChild(card);
+    });
+    el.starGrid.appendChild(frag);
+    paintStarZone();
+  }
+
+  function paintStarZone() {
+    if (!el.starZone) return;
+    var lim = starPickLimit();
+    el.starZone.classList.toggle("is-locked", lim === 0);
+    if (el.starZoneNote) {
+      if (lim === 0) {
+        el.starZoneNote.innerHTML = '揀滿 <span class="hl">3 張</span>就可以解鎖，揀到 <span class="hl">5 張或以上</span>任意揀。';
+      } else if (lim === Infinity) {
+        el.starZoneNote.innerHTML = '已全面解鎖：星星 POSE <span class="hl">任意揀</span>。';
+      } else {
+        el.starZoneNote.innerHTML = '已解鎖：可以揀 <span class="hl">1 個</span>星星 POSE。揀到 <span class="hl">5 張或以上</span>就任意揀。';
+      }
+    }
+    Array.prototype.forEach.call(el.starGrid.children, function (c) {
+      paintStarCard(parseInt(c.dataset.n, 10));
+    });
+  }
+
+  function toggleStarPick(n) {
+    if (isPicked(n)) {
+      removeOneOf(n);
+    } else if (starPickLimit() === 0) {
+      toast("揀滿 3 張先解鎖到星星 POSE", "warn");
+      return;
+    } else if (!isStarSelectable(n)) {
+      toast("揀 3–4 張只可以揀 1 個星星 POSE，揀到 5 張或以上就任意揀", "warn");
+      return;
+    } else if (!addPick(n)) {
+      return;
+    }
+    paintStarZone();
+    if (state.picked.length === state.count && state.count > 0) {
+      toast("已揀齊 " + state.count + " 張！可以揀影法", "gold");
+    }
+    syncAll();
+    save();
   }
 
   el.clearBtn.addEventListener("click", function () {
@@ -434,6 +571,7 @@
 
     paintAnyCard();
     paintCustomCards();
+    paintStarZone();
     renderWishlist();
     syncShot();
     syncStepper();
@@ -608,13 +746,14 @@
   function closeLightbox() { el.lightbox.classList.remove("is-open"); document.body.classList.remove("no-scroll"); }
   function stepLb(d) {
     if (lbCurrent === LIGHTBOX_CUSTOM) return;
-    var vis = visPoses();
+    var vis = isStar(lbCurrent)
+      ? visStars().map(function (p) { return STAR_BASE + p.n; })
+      : visPoses().map(function (p) { return p.n; });
     if (!vis.length) return;
-    var idx = -1;
-    for (var i = 0; i < vis.length; i++) { if (vis[i].n === lbCurrent) { idx = i; break; } }
+    var idx = vis.indexOf(lbCurrent);
     if (idx === -1) idx = 0;
     idx = (idx + d + vis.length) % vis.length;
-    lbCurrent = vis[idx].n;
+    lbCurrent = vis[idx];
     el.lbImg.src = pose(lbCurrent).full;
     el.lbCap.textContent = label(lbCurrent);
   }
@@ -1400,6 +1539,7 @@
   var curStarId = "";        // 正在編輯嘅女優 id
   var activeStar = null;     // { id, name } 或 null（未啟用＝全部開放）
   var alSet = null;          // 正在編輯嘅組合（null = 未設定＝全部開放）
+  var alStarSet = null;      // 正在編輯嘅星星組合（null = 未設定＝全部開放）
   var alBusy = false;
 
   function starById(id) {
@@ -1460,7 +1600,7 @@
     var s = starById(curStarId);
     el.rvLink.value = s && s.link ? s.link : "";
   }
-  function paintAlAll() { renderAlGrid(); paintAlNum(); paintStarSel(); paintRstar(); paintAlActive(); }
+  function paintAlAll() { renderAlGrid(); renderAlStarGrid(); paintAlNum(); paintStarSel(); paintRstar(); paintAlActive(); }
 
   function renderAlGrid() {
     if (!el.alGrid) return;
@@ -1498,6 +1638,55 @@
     paintAlNum();
   }
 
+  /* ---- 後台：星星 POSE 開放清單 ---- */
+  function isAlStarOpen(i) { return alStarSet === null || alStarSet.indexOf(i) !== -1; }
+  function alStarList() {
+    return STARS.filter(function (p) { return isAlStarOpen(p.n); })
+      .map(function (p) { return p.n; });
+  }
+  function paintAlStarNum() {
+    if (!el.alStarNum) return;
+    var s = starById(curStarId);
+    if (!s) { el.alStarNum.textContent = "未有女優，請先新增"; return; }
+    el.alStarNum.textContent = "星星 POSE：" + alStarList().length + " / " + STAR_TOTAL + " 個" +
+      (alStarSet === null ? "（未設定＝全部開放）" : "");
+  }
+  function renderAlStarGrid() {
+    if (!el.alStarGrid) return;
+    el.alStarGrid.innerHTML = "";
+    var frag = document.createDocumentFragment();
+    STARS.forEach(function (p) {
+      var on = isAlStarOpen(p.n);
+      var c = document.createElement("button");
+      c.type = "button";
+      c.className = "al-card" + (on ? " is-on" : "");
+      c.dataset.sn = p.n;
+      c.setAttribute("aria-pressed", on ? "true" : "false");
+      c.setAttribute("aria-label", "星星 POSE " + pad(p.n));
+      c.innerHTML =
+        '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="星星 POSE ' + pad(p.n) + '">' +
+        '<span class="al-check">\u2713</span>' +
+        '<span class="al-tag">\u2605' + pad(p.n) + "</span>";
+      c.addEventListener("click", function () { alStarToggle(parseInt(this.dataset.sn, 10)); });
+      frag.appendChild(c);
+    });
+    el.alStarGrid.appendChild(frag);
+    paintAlStarNum();
+  }
+  function alStarToggle(i) {
+    var cur = alStarList();
+    var idx = cur.indexOf(i);
+    if (idx === -1) cur.push(i); else cur.splice(idx, 1);
+    cur.sort(function (a, b) { return a - b; });
+    alStarSet = cur;
+    var c = el.alStarGrid.querySelector('.al-card[data-sn="' + i + '"]');
+    if (c) {
+      c.classList.toggle("is-on", isAlStarOpen(i));
+      c.setAttribute("aria-pressed", isAlStarOpen(i) ? "true" : "false");
+    }
+    paintAlStarNum();
+  }
+
   function loadAllowAdmin() {
     fetch(API_ALLOWED + "?link=1", { headers: adminHeaders() })
       .then(function (r) { return r.json().then(function (d) { return { status: r.status, d: d }; }); })
@@ -1510,6 +1699,7 @@
           }
           var s = starById(curStarId);
           alSet = s && Array.isArray(s.allowed) ? s.allowed.slice() : null;
+          alStarSet = s && Array.isArray(s.allowedStar) ? s.allowedStar.slice() : null;
           paintAlAll();
         } else if (o.status === 401) {
           lockAdmin("登入已過期，請重新輸入密碼", true);
@@ -1551,7 +1741,8 @@
     curStarId = el.stSel.value;
     var s = starById(curStarId);
     alSet = s && Array.isArray(s.allowed) ? s.allowed.slice() : null;
-    renderAlGrid(); paintAlNum(); paintRstar(); paintAlActive();
+    alStarSet = s && Array.isArray(s.allowedStar) ? s.allowedStar.slice() : null;
+    renderAlGrid(); renderAlStarGrid(); paintAlNum(); paintRstar(); paintAlActive();
   });
 
   if (el.stNew) el.stNew.addEventListener("click", function () {
@@ -1566,6 +1757,7 @@
           if (o.d.star) curStarId = o.d.star.id;
           var s = starById(curStarId);
           alSet = s && Array.isArray(s.allowed) ? s.allowed.slice() : null;
+          alStarSet = s && Array.isArray(s.allowedStar) ? s.allowedStar.slice() : null;
           paintAlAll();
           toast("已新增女優：" + name + " \u2713 記得複製連結俾佢", "gold");
         } else alErr(o);
@@ -1597,7 +1789,7 @@
         if (o.d && o.d.ok) {
           adoptStars(o);
           curStarId = "";
-          if (activeStar && activeStar.id === s.id) applyAllowed(null);
+          if (activeStar && activeStar.id === s.id) applyAllowed(null, null);
           paintAlAll();
           toast("已刪除「" + s.name + "」", "gold");
         } else alErr(o);
@@ -1610,13 +1802,15 @@
     if (!s) { toast("請先新增女優", "warn"); return; }
     var list = alList();
     if (!list.length) { toast("至少要開放 1 個動作", "warn"); return; }
+    var slist = alStarList();
     alRun(function () {
-      return apiAl({ id: s.id, allowed: list }).then(function (o) {
+      return apiAl({ id: s.id, allowed: list, allowedStar: slist }).then(function (o) {
         if (o.d && o.d.ok) {
           adoptStars(o);
           alSet = list.slice();
+          alStarSet = slist.slice();
           paintAlAll();
-          if (activeStar && activeStar.id === s.id) applyAllowed(alSet);
+          if (activeStar && activeStar.id === s.id) applyAllowed(alSet, alStarSet);
           toast("已儲存「" + s.name + "」嘅組合 \u2713", "gold");
         } else alErr(o);
       });
@@ -1631,7 +1825,7 @@
       return apiAl(isCur ? { action: "deactivate" } : { action: "activate", id: s.id }).then(function (o) {
         if (o.d && o.d.ok) {
           adoptStars(o);
-          applyAllowed(o.d.allowed);
+          applyAllowed(o.d.allowed, o.d.allowedStar);
           paintAlAll();
           toast(isCur ? "已停用（客人見到全部動作）" : ("已啟用「" + s.name + "」\u2713 客人嗰邊已更新"), "gold");
         } else alErr(o);
@@ -1641,6 +1835,8 @@
 
   if (el.alAll) el.alAll.addEventListener("click", function () { alSet = null; renderAlGrid(); });
   if (el.alNone) el.alNone.addEventListener("click", function () { alSet = []; renderAlGrid(); });
+  if (el.alStarAll) el.alStarAll.addEventListener("click", function () { alStarSet = null; renderAlStarGrid(); });
+  if (el.alStarNone) el.alStarNone.addEventListener("click", function () { alStarSet = []; renderAlStarGrid(); });
 
   if (el.rvLinkCopy) el.rvLinkCopy.addEventListener("click", function () {
     var v = el.rvLink ? el.rvLink.value : "";
@@ -1681,14 +1877,18 @@
     visPoses().forEach(function (p) { paintCard(p.n); });
     paintAnyCard();
     paintCustomCards();
+    buildStarGrid();
   }
 
-  function applyAllowed(list) {
+  function applyAllowed(list, starList) {
     allowedSet = Array.isArray(list) ? list.slice() : null;
+    starAllowedSet = Array.isArray(starList) ? starList.slice() : null;
 
     /* 已揀但已經唔再開放嘅動作，要移出 Wishlist（自訂／女優隨意唔受影響） */
     var keep = state.picked.filter(function (it) {
-      return isCustom(it.n) || isAny(it.n) || isAllowed(it.n);
+      if (isCustom(it.n) || isAny(it.n)) return true;
+      if (isStar(it.n)) return isStarAllowed(starIdx(it.n));
+      return isAllowed(it.n);
     });
     if (keep.length !== state.picked.length) {
       state.picked.forEach(function (it) {
@@ -1705,6 +1905,7 @@
         state.picked = state.picked.slice(0, maxN);
       }
     }
+    enforceStarLimit();
     buildChips(maxN);
     Array.prototype.forEach.call(el.qtyChips.children, function (c) {
       c.classList.toggle("is-on", parseInt(c.dataset.q, 10) === state.count);
@@ -1720,7 +1921,7 @@
   function loadAllowed() {
     fetch(API_ALLOWED)
       .then(function (r) { return r.json(); })
-      .then(function (d) { if (d && d.ok) applyAllowed(d.allowed); })
+      .then(function (d) { if (d && d.ok) applyAllowed(d.allowed, d.allowedStar); })
       .catch(function () {});
   }
 
@@ -1731,6 +1932,7 @@
   buildGrid();
   renderCustomGrid();
   applySort();
+  buildStarGrid();
   if (state.count) {
     Array.prototype.forEach.call(el.qtyChips.children, function (c) {
       c.classList.toggle("is-on", parseInt(c.dataset.q, 10) === state.count);

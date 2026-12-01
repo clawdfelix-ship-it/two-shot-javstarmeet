@@ -74,6 +74,21 @@
     .rv-saved .zh { display: block; font-size: .95em; }
     .rv-msg .ja { display: block; }
     .rv-msg .zh { display: block; font-size: .86em; margin-top: 3px; opacity: .85; }
+
+    /* ---- 星星 POSE 區 ---- */
+    .rv-starzone { margin-top: 34px; padding-top: 24px; border-top: 1px solid var(--line-strong); }
+    .rv-subhead { margin-bottom: 12px; }
+    .rv-subhead .kicker { color: var(--gold); letter-spacing: .3em; font-size: 11px; margin: 0 0 6px; }
+    .rv-subhead h2 { font-family: var(--font-display); font-size: clamp(19px, 3.4vw, 26px); margin: 0 0 7px; }
+    .rv-subhead h2 .zh {
+      font-family: var(--font-ui); font-size: .48em; letter-spacing: .06em;
+      margin-left: 9px; vertical-align: middle;
+    }
+    .rv-subhead p { color: var(--muted); margin: 0; font-size: 13.5px; }
+    .rv-subhead p .ja { display: block; }
+    .rv-subhead p .zh { display: block; font-size: .92em; margin-top: 1px; }
+    .rv-bar-sub { position: static; margin-bottom: 12px; }
+    .rv-card.rv-star .rv-tag { background: rgba(216,178,108,.88); color: #1b1406; letter-spacing: .1em; }
   </style>
 </head>
 <body>
@@ -114,6 +129,27 @@
     </div>
 
     <div class="rv-grid" id="rvGrid"></div>
+
+    <section class="rv-starzone" id="rvStarZone" hidden>
+      <div class="rv-subhead">
+        <p class="kicker">STAR POSE</p>
+        <h2>スター（星）ポーズ<span class="zh" lang="zh-HK">星星 POSE</span></h2>
+        <p>
+          <span class="ja" lang="ja">お客様が一定の枚数を選ぶと解放される、特別なポーズです。出演してよいものを選んでください。</span>
+          <span class="zh" lang="zh-HK">客人揀夠指定張數後先會解鎖嘅特別動作。剔選你「願意影」嘅星星動作。</span>
+        </p>
+      </div>
+      <div class="rv-bar rv-bar-sub">
+        <span class="rv-count">
+          <span class="ja" lang="ja">公開 <b id="rvStarNum">0</b> / <span id="rvStarTotal">0</span> ポーズ</span>
+          <span class="zh" lang="zh-HK">已開放 <b id="rvStarNumZh">0</b> / <span id="rvStarTotalZh">0</span> 個星星動作</span>
+        </span>
+        <button class="btn btn-ghost btn-mini" id="rvStarAll" type="button">全選択<span class="zh" lang="zh-HK">全選</span></button>
+        <button class="btn btn-ghost btn-mini" id="rvStarNone" type="button">全解除<span class="zh" lang="zh-HK">全清</span></button>
+        <button class="btn btn-ghost btn-mini" id="rvStarInvert" type="button">反転<span class="zh" lang="zh-HK">反選</span></button>
+      </div>
+      <div class="rv-grid" id="rvStarGrid"></div>
+    </section>
   </main>
 
   <div class="rv-foot" id="rvFoot" hidden>
@@ -122,10 +158,12 @@
   </div>
 
   <script src="poses.js"></script>
+  <script src="stars.js"></script>
   <script>
   (function () {
     "use strict";
     var POSES = window.POSES || [];
+    var STARS = window.STAR_POSES || [];
     var API = "api/allowed";
 
     var $ = function (id) { return document.getElementById(id); };
@@ -133,6 +171,9 @@
         footEl = $("rvFoot"), numEl = $("rvNum"), numElZh = $("rvNumZh"),
         totalEl = $("rvTotal"), totalZhEl = $("rvTotalZh"), savedEl = $("rvSaved"),
         saveBtnEl = $("rvSave");
+    var starZoneEl = $("rvStarZone"), starGridEl = $("rvStarGrid"),
+        starNumEl = $("rvStarNum"), starNumZhEl = $("rvStarNumZh"),
+        starTotalEl = $("rvStarTotal"), starTotalZhEl = $("rvStarTotalZh");
 
     var saveBtnHtml = saveBtnEl ? saveBtnEl.innerHTML : "保存";
 
@@ -144,7 +185,8 @@
       return m ? decodeURIComponent(m[1]).trim() : "";
     })();
 
-    var chosen = {};   // n -> true
+    var chosen = {};       // n -> true
+    var starChosen = {};   // star n (1..STAR_TOTAL) -> true
     var canEdit = false;
 
     /* 日文為主 · 中文為副：同一行／同一區塊顯示雙語 */
@@ -228,6 +270,70 @@
       markDirty();
     }
 
+    /* ---- 星星 POSE ---- */
+    function countStar() { return Object.keys(starChosen).length; }
+
+    function paintStar() {
+      var c = countStar();
+      starNumEl.textContent = c;
+      if (starNumZhEl) starNumZhEl.textContent = c;
+      var cards = starGridEl.children;
+      for (var i = 0; i < cards.length; i++) {
+        var on = !!starChosen[cards[i].dataset.sn];
+        cards[i].classList.toggle("is-on", on);
+        cards[i].classList.toggle("is-off", !on);
+        cards[i].setAttribute("aria-pressed", on ? "true" : "false");
+      }
+    }
+
+    function buildStars() {
+      if (!STARS.length) { if (starZoneEl) starZoneEl.hidden = true; return; }
+      var frag = document.createDocumentFragment();
+      STARS.forEach(function (p) {
+        var c = document.createElement("div");
+        c.className = "rv-card rv-star";
+        c.dataset.sn = p.n;
+        c.setAttribute("role", "button");
+        c.setAttribute("tabindex", "0");
+        c.innerHTML =
+          '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="STAR POSE ' + p.n + '">' +
+          '<span class="rv-box">\u2713</span>' +
+          '<span class="rv-tag">\u2605 ' + String(p.n).padStart(3, "0") + "</span>";
+        c.addEventListener("click", function () { toggleStar(p.n); });
+        c.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleStar(p.n); }
+        });
+        frag.appendChild(c);
+      });
+      starGridEl.appendChild(frag);
+      starTotalEl.textContent = STARS.length;
+      if (starTotalZhEl) starTotalZhEl.textContent = STARS.length;
+    }
+
+    function toggleStar(n) {
+      if (!canEdit) return;
+      if (starChosen[n]) delete starChosen[n]; else starChosen[n] = true;
+      paintStar();
+      markDirty();
+    }
+
+    function setAllStar(on) {
+      if (!canEdit) return;
+      starChosen = {};
+      if (on) STARS.forEach(function (p) { starChosen[p.n] = true; });
+      paintStar();
+      markDirty();
+    }
+
+    function invertStar() {
+      if (!canEdit) return;
+      var next = {};
+      STARS.forEach(function (p) { if (!starChosen[p.n]) next[p.n] = true; });
+      starChosen = next;
+      paintStar();
+      markDirty();
+    }
+
     function save() {
       if (!canEdit) return;
       if (!count()) {
@@ -238,10 +344,11 @@
       btn.disabled = true;
       btn.innerHTML = '保存中…<span class="zh" lang="zh-HK">儲存緊…</span>';
       var list = Object.keys(chosen).map(function (k) { return parseInt(k, 10); });
+      var slist = Object.keys(starChosen).map(function (k) { return parseInt(k, 10); });
       fetch(API, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-        body: JSON.stringify({ allowed: list })
+        body: JSON.stringify({ allowed: list, allowedStar: slist })
       }).then(function (r) { return r.json().then(function (d) { return { status: r.status, d: d }; }); })
         .then(function (o) {
           btn.disabled = false;
@@ -269,6 +376,9 @@
     $("rvAll").addEventListener("click", function () { setAll(true); });
     $("rvNone").addEventListener("click", function () { setAll(false); });
     $("rvInvert").addEventListener("click", function () { invert(); });
+    $("rvStarAll").addEventListener("click", function () { setAllStar(true); });
+    $("rvStarNone").addEventListener("click", function () { setAllStar(false); });
+    $("rvStarInvert").addEventListener("click", function () { invertStar(); });
     $("rvSave").addEventListener("click", save);
 
     document.addEventListener("contextmenu", function (e) {
@@ -277,6 +387,7 @@
 
     /* boot */
     build();
+    buildStars();
     if (!token) {
       msg("このリンクは不完全です（認証コードがありません）。主催者に正しいリンクを依頼してください。", "呢條連結唔完整（缺少授權碼），請向主辦索取正確連結。", "warn");
       return;
@@ -299,6 +410,14 @@
         } else {
           POSES.forEach(function (p) { chosen[p.n] = true; });   // 未設定 = 全部開放
         }
+        if (STARS.length) {
+          if (Array.isArray(my.allowedStar)) {
+            my.allowedStar.forEach(function (n) { starChosen[n] = true; });
+          } else {
+            STARS.forEach(function (p) { starChosen[p.n] = true; });   // 未設定 = 全部開放
+          }
+          starZoneEl.hidden = false;
+        }
         if (my.ts) {
           var d = new Date(my.ts).toLocaleString();
           savedEl.innerHTML = bi("前回保存：" + d, "上次儲存：" + d);
@@ -306,6 +425,7 @@
           savedEl.innerHTML = bi("未設定（初期状態：すべて公開）", "未設定過（預設全部開放）");
         }
         paint();
+        paintStar();
       })
       .catch(function () { msg("接続に失敗しました。通信を確認してもう一度お試しください。", "連線失敗，請檢查網絡後再試。", "warn"); });
   })();

@@ -93,6 +93,16 @@
 
       <div class="grid" id="poseGrid"></div>
       <p class="grid-end" id="gridEnd">- 全部 80 個動作 -</p>
+
+      <!-- 星星 POSE · 需解鎖 -->
+      <div class="star-zone is-locked" id="starZone">
+        <div class="star-zone-head">
+          <span class="star-zone-kicker">★ STAR POSE</span>
+          <h3>星星 POSE</h3>
+          <p class="star-zone-note" id="starZoneNote">揀 3 張可揀 1 個星星 POSE，揀 5 張或以上可以任意揀。</p>
+        </div>
+        <div class="grid star-grid" id="starGrid"></div>
+      </div>
     </section>
 
     <!-- STEP 3 : SHOT MODE（逐張揀 手機 / 拍立得） -->
@@ -206,6 +216,15 @@
           <p class="admin-hint admin-active-note" id="alActiveNote"></p>
 
           <div class="admin-poses" id="alGrid"></div>
+
+          <h4 class="admin-sub2">星星 POSE（需解鎖）</h4>
+          <p class="admin-hint">星星 POSE 係獨立一組。女優剔咗嘅星星 POSE，客人要先揀夠張數先解鎖到（3 張可揀 1 個，5 張或以上任意揀）。</p>
+          <div class="admin-posetools">
+            <span class="admin-count" id="alStarNum">—</span>
+            <button class="btn btn-ghost btn-mini" id="alStarAll" type="button">全開</button>
+            <button class="btn btn-ghost btn-mini" id="alStarNone" type="button">全關</button>
+          </div>
+          <div class="admin-poses" id="alStarGrid"></div>
         </div>
 
         <div class="admin-bar">
@@ -306,6 +325,7 @@
   <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
 
   <script src="poses.js"></script>
+  <script src="stars.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
