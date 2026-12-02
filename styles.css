@@ -116,6 +116,13 @@ body::after {
   box-shadow: 0 6px 18px rgba(216, 178, 108, 0.28);
 }
 
+/* 官方 LOGO（透明底，直接用原色） */
+img.brand-mark {
+  background: none;
+  box-shadow: none;
+  object-fit: contain;
+}
+
 .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
 .brand-text strong { font-size: 15px; letter-spacing: 0.16em; font-weight: 700; }
 .brand-text em { font-style: normal; color: var(--gold); }
