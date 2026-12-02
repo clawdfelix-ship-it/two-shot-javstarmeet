@@ -65,6 +65,19 @@
   function starPose(n) { return STARS[starIdx(n) - 1]; }
   function pose(n) { return isAny(n) ? null : (isStar(n) ? starPose(n) : POSES[n - 1]); }
   function nextKey() { return state.seq++; }
+
+  /* ---- GA4 事件追蹤（未載入 gtag 時自動略過） ---- */
+  function track(name, params) {
+    try {
+      if (typeof window.gtag === "function") window.gtag("event", name, params || {});
+    } catch (e) {}
+  }
+  function trackPoseId(n) {
+    if (isAny(n)) return "any";
+    if (isCustom(n)) return "custom";
+    if (isStar(n)) return "star_" + pad(starIdx(n));
+    return pad(n);
+  }
   function countOf(n) { return state.picked.filter(function (it) { return it.n === n; }).length; }
   function isPicked(n) { return countOf(n) > 0; }
   function label(n) {
@@ -135,6 +148,7 @@
       return false;
     }
     state.picked.push({ k: nextKey(), n: n });
+    track("add_wishlist", { pose_id: trackPoseId(n) });
     return true;
   }
   function removePick(k) {
@@ -240,6 +254,7 @@
 
   el.startBtn.addEventListener("click", function () {
     el.pickSection.classList.remove("is-hidden");
+    track("start_picking", { count: state.count });
     // 揀夠 3 張或以上 = 有星星 POSE 解鎖 → 直接捲去星星區
     if (state.count >= 3 && el.starZone) {
       el.starZone.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -248,6 +263,21 @@
     }
     toast("開始揀動作啦！撳卡片加入 Wishlist", "gold");
   });
+
+  /* ---- GA4 : 首次捲到星星區 ---- */
+  if (el.starZone && "IntersectionObserver" in window) {
+    var starSeen = false;
+    var starObs = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (en.isIntersecting && !starSeen) {
+          starSeen = true;
+          track("view_star_zone", { count: state.count });
+          starObs.disconnect();
+        }
+      });
+    }, { threshold: 0, rootMargin: "0px 0px -30% 0px" });
+    starObs.observe(el.starZone);
+  }
 
   /* ---- STEP 2 : pose grid ---- */
   var ZOOM_SVG = '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>';
@@ -812,6 +842,8 @@
 
   el.popularBtn.addEventListener("click", function () { goPage("popular", "#popular"); });
   el.suggestBtn.addEventListener("click", function () { goPage("suggest", "#suggest"); });
+  var tgCta = document.querySelector(".tg-cta");
+  if (tgCta) tgCta.addEventListener("click", function () { track("submit_suggestion"); });
   el.popBack.addEventListener("click", function () { showView("pick"); });
   el.sugBack.addEventListener("click", function () { showView("pick"); });
   el.adminBack.addEventListener("click", function () { showView("pick"); });
