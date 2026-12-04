@@ -209,6 +209,20 @@ main {
   color: var(--muted);
   font-size: 14.5px;
 }
+/* 觀賞禮儀提醒 */
+.hero-note {
+  display: inline-block;
+  max-width: 92%;
+  margin: 18px auto 0;
+  padding: 9px 18px;
+  border: 1px solid rgba(216, 178, 108, 0.35);
+  border-radius: 14px;
+  background: rgba(216, 178, 108, 0.07);
+  color: var(--gold-soft);
+  font-size: 12.5px;
+  line-height: 1.55;
+  text-wrap: balance;
+}
 
 /* stepper ---------------------------------------------------- */
 .stepper {
