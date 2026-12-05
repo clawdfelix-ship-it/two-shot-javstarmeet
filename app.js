@@ -23,7 +23,7 @@
   var el = {
     brandHome: $("brandHome"),
     wishBtn: $("wishBtn"), wishCount: $("wishCount"),
-    qtyChips: $("qtyChips"), startBtn: $("startBtn"), qtyHint: $("qtyHint"),
+    qtyChips: $("qtyChips"), startBtn: $("startBtn"), qtyHint: $("qtyHint"), qtySection: $("qtySection"),
     pickSection: $("pickSection"), poseGrid: $("poseGrid"), sortBar: $("sortBar"),
     starZone: $("starZone"), starGrid: $("starGrid"), starZoneNote: $("starZoneNote"),
     pickedNum: $("pickedNum"), targetNum: $("targetNum"), progressFill: $("progressFill"),
@@ -2172,5 +2172,14 @@
   loadAllowed();
 
   var bootView = viewFromHash();
-  if (bootView !== "pick") showView(bootView);
+  if (bootView !== "pick") {
+    showView(bootView);
+  } else if (!state.count) {
+    /* 一入網站即彈第一步提示：先揀要影幾多張 */
+    openStepModal(1, "先揀你想影幾多張",
+      "揀好張數，就可以逐張揀動作。",
+      "揀張數", function () {
+        if (el.qtySection) el.qtySection.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+  }
 })();
