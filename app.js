@@ -206,7 +206,7 @@
         // 兼容舊格式（純數字 + shot 以數字為 key）同新格式 { k, n }
         var isObj = raw && typeof raw === "object";
         var n = isObj ? raw.n : raw;
-        if (!(isAny(n) || isCustom(n) || (n >= 1 && n <= TOTAL))) return;
+        if (!(isAny(n) || isCustom(n) || isStar(n) || (n >= 1 && n <= TOTAL))) return;
         if (state.count === 0 || state.picked.length >= state.count) return;
         var k = (isObj && typeof raw.k === "number") ? raw.k : nextKey();
         if (isCustom(n) && !customByKey(k)) return;   // 相片已經冇咗
