@@ -54,6 +54,9 @@
     cmSave: $("cmSave"), cmCancel: $("cmCancel"),
     syncModal: $("syncModal"), syncQr: $("syncQr"), syncLink: $("syncLink"),
     syncId: $("syncId"), syncClose: $("syncClose"), syncLinkCopy: $("syncLinkCopy"),
+    stepModal: $("stepModal"), stepTag: $("stepTag"), stepTitle: $("stepTitle"),
+    stepMsg: $("stepMsg"), stepStay: $("stepStay"), stepGo: $("stepGo"),
+    noticeModal: $("noticeModal"), noticeOk: $("noticeOk"), noticeCancel: $("noticeCancel"),
     toastWrap: $("toastWrap")
   };
   var steps = Array.prototype.slice.call(document.querySelectorAll(".step"));
@@ -165,10 +168,12 @@
   function removePick(k) {
     state.picked = state.picked.filter(function (it) { return it.k !== k; });
     delete state.shot[k];
+    step3Prompted = false;
+    step4Prompted = false;
   }
   function removeOneOf(n) {
     for (var i = state.picked.length - 1; i >= 0; i--) {
-      if (state.picked[i].n === n) { delete state.shot[state.picked[i].k]; state.picked.splice(i, 1); return; }
+      if (state.picked[i].n === n) { delete state.shot[state.picked[i].k]; state.picked.splice(i, 1); step3Prompted = false; step4Prompted = false; return; }
     }
   }
   /* 由相片庫徹底刪除一個自訂動作（同時移出 Wishlist） */
@@ -247,6 +252,8 @@
 
   function setCount(v) {
     state.count = v;
+    step3Prompted = false;
+    step4Prompted = false;
     if (state.picked.length > v) {
       state.picked.slice(v).forEach(function (it) { delete state.shot[it.k]; });
       state.picked = state.picked.slice(0, v);
@@ -263,16 +270,98 @@
     save();
   }
 
+  /* ---- 步驟提示彈窗：每步完成即提示下一步 ---- */
+  var stepGoAction = null;
+  var step3Prompted = false, step4Prompted = false;
+
+  function openStepModal(step, title, msg, goLabel, onGo) {
+    if (!el.stepModal) return;
+    el.stepTag.textContent = "STEP " + step;
+    el.stepTitle.textContent = title;
+    el.stepMsg.textContent = msg;
+    el.stepGo.textContent = goLabel || "下一步";
+    stepGoAction = typeof onGo === "function" ? onGo : null;
+    el.stepModal.classList.add("is-open");
+    document.body.classList.add("no-scroll");
+    if (el.stepGo) el.stepGo.focus();
+  }
+  function closeStepModal() {
+    if (!el.stepModal) return;
+    el.stepModal.classList.remove("is-open");
+    document.body.classList.remove("no-scroll");
+    stepGoAction = null;
+  }
+  /* 揀齊動作 → 提示去 STEP 3（只提示一次） */
+  function maybePromptStep3() {
+    if (step3Prompted) return;
+    if (!state.count || state.picked.length !== state.count) return;
+    step3Prompted = true;
+    openStepModal(3, "動作揀齊喇",
+      "已揀齊 " + state.count + " 張動作。下一步逐張揀「手機」或「拍立得」。",
+      "去揀影法", openShotPage);
+  }
+  /* 揀齊影法 → 提示去 STEP 4（只提示一次，且只喺揀影法頁） */
+  function maybePromptStep4() {
+    if (!shotsReady()) { step4Prompted = false; return; }
+    if (step4Prompted || currentView !== "shot") return;
+    step4Prompted = true;
+    openStepModal(4, "影法都揀好晒",
+      "下一步核對清單，確認之後就會同步俾同事。",
+      "睇清單", openWishPage);
+  }
+  if (el.stepGo) {
+    el.stepGo.addEventListener("click", function () {
+      var fn = stepGoAction;
+      closeStepModal();
+      if (fn) fn();
+    });
+    el.stepStay.addEventListener("click", closeStepModal);
+    el.stepModal.addEventListener("click", function (e) { if (e.target === el.stepModal) closeStepModal(); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && el.stepModal.classList.contains("is-open")) closeStepModal();
+    });
+  }
+
+  /* ---- 最後確認免責提示（撳「我明白」先繼續） ---- */
+  var noticeOkAction = null;
+  function openNoticeModal(onOk) {
+    if (!el.noticeModal) return;
+    noticeOkAction = typeof onOk === "function" ? onOk : null;
+    el.noticeModal.classList.add("is-open");
+    document.body.classList.add("no-scroll");
+    if (el.noticeOk) el.noticeOk.focus();
+  }
+  function closeNoticeModal() {
+    if (!el.noticeModal) return;
+    el.noticeModal.classList.remove("is-open");
+    document.body.classList.remove("no-scroll");
+    noticeOkAction = null;
+  }
+  if (el.noticeOk) {
+    el.noticeOk.addEventListener("click", function () {
+      var fn = noticeOkAction;
+      closeNoticeModal();
+      if (fn) fn();
+    });
+    el.noticeCancel.addEventListener("click", closeNoticeModal);
+    el.noticeModal.addEventListener("click", function (e) { if (e.target === el.noticeModal) closeNoticeModal(); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && el.noticeModal.classList.contains("is-open")) closeNoticeModal();
+    });
+  }
+
   el.startBtn.addEventListener("click", function () {
     el.pickSection.classList.remove("is-hidden");
     track("start_picking", { count: state.count });
-    // 揀夠 3 張或以上 = 有星星 POSE 解鎖 → 直接捲去星星區
-    if (state.count >= 3 && el.starZone) {
-      el.starZone.scrollIntoView({ behavior: "smooth", block: "start" });
-    } else {
-      el.pickSection.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-    toast("開始揀動作啦！撳卡片加入 Wishlist", "gold");
+    openStepModal(2, "開始揀動作",
+      "撳動作卡片就可以加入清單。揀夠 " + state.count + " 張就可以去下一步揀影法。",
+      "開始揀", function () {
+        if (state.count >= 3 && el.starZone) {
+          el.starZone.scrollIntoView({ behavior: "smooth", block: "start" });
+        } else {
+          el.pickSection.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      });
   });
 
   /* ---- GA4 : 首次捲到星星區 ---- */
@@ -411,7 +500,7 @@
     if (!addPick(ANY_N)) return;
     paintAnyCard();
     if (state.picked.length === state.count && state.count > 0) {
-      toast("已揀齊 " + state.count + " 張！可以揀影法", "gold");
+      maybePromptStep3();
     } else {
       toast("已加「女優隨意」（×" + countOf(ANY_N) + "）", "gold");
     }
@@ -426,9 +515,7 @@
       return;
     }
     paintCard(n);
-    if (state.picked.length === state.count && state.count > 0) {
-      toast("已揀齊 " + state.count + " 張！可以揀影法", "gold");
-    }
+    maybePromptStep3();
     syncAll();
     save();
   }
@@ -573,9 +660,7 @@
       return;
     }
     paintStarZone();
-    if (state.picked.length === state.count && state.count > 0) {
-      toast("已揀齊 " + state.count + " 張！可以揀影法", "gold");
-    }
+    maybePromptStep3();
     syncAll();
     save();
   }
@@ -584,6 +669,8 @@
     if (!state.picked.length) return;
     state.picked = [];
     state.shot = {};
+    step3Prompted = false;
+    step4Prompted = false;
     POSES.forEach(function (p) { paintCard(p.n); });
     syncAll();
     save();
@@ -884,7 +971,7 @@
     var list = sortedPicked();
     el.wpCount.textContent = list.length;
     el.wpConfirm.disabled = false;
-    el.wpConfirm.textContent = "確認清單";
+    el.wpConfirm.textContent = "確認並同步";
     el.wpGrid.innerHTML = "";
     el.wpNote.classList.toggle("is-hidden", !state.picked.some(function (it) { return isCustom(it.n); }));
     if (!list.length) {
@@ -987,6 +1074,7 @@
     el.shotHint.textContent = !state.picked.length ? "未揀任何動作"
       : (left ? "仲有 " + left + " 張未揀影法" : "全部揀好 \u2713");
     el.shotHint.classList.toggle("is-ok", !!state.picked.length && !left);
+    maybePromptStep4();
   }
 
   el.doneBtn.addEventListener("click", openShotPage);
@@ -1105,9 +1193,7 @@
     }
   });
 
-  el.wpConfirm.addEventListener("click", function () {
-    var items = orderItems();
-    if (!items.length) { toast("清單空空如也", "warn"); return; }
+  function syncOrder(items) {
     el.wpConfirm.disabled = true;
     el.wpConfirm.textContent = "同步緊…";
     fetch(API_ORDER, {
@@ -1124,9 +1210,17 @@
       })
       .catch(function () {
         el.wpConfirm.disabled = false;
-        el.wpConfirm.textContent = "確認清單";
+        el.wpConfirm.textContent = "確認並同步";
         toast("同步失敗，請再試一次", "warn");
       });
+  }
+
+  el.wpConfirm.addEventListener("click", function () {
+    var items = orderItems();
+    if (!items.length) { toast("清單空空如也", "warn"); return; }
+    /* 最後確認：先彈免責提示，撳「我明白」先同步並出 QR code */
+    track("confirm_notice");
+    openNoticeModal(function () { syncOrder(items); });
   });
 
   function fallbackCopy(text, cb) {
