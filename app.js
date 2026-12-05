@@ -52,6 +52,8 @@
     customModal: $("customModal"), cmClose: $("cmClose"), cmDrop: $("cmDrop"), cmFile: $("cmFile"),
     cmPreview: $("cmPreview"), cmDropText: $("cmDropText"), cmNote: $("cmNote"),
     cmSave: $("cmSave"), cmCancel: $("cmCancel"),
+    syncModal: $("syncModal"), syncQr: $("syncQr"), syncLink: $("syncLink"),
+    syncId: $("syncId"), syncClose: $("syncClose"), syncLinkCopy: $("syncLinkCopy"),
     toastWrap: $("toastWrap")
   };
   var steps = Array.prototype.slice.call(document.querySelectorAll(".step"));
@@ -138,6 +140,15 @@
   function shotsReady() {
     return state.count > 0 && state.picked.length === state.count &&
       state.picked.every(function (it) { return !!state.shot[it.k]; });
+  }
+  /* ---- 清單排序：手機先，再拍立得；同一組內按動作編號 ---- */
+  var SHOT_ORDER = { phone: 0, polaroid: 1 };
+  function sortedPicked() {
+    return state.picked.slice().sort(function (a, b) {
+      var ra = SHOT_ORDER[shotOf(a.k)]; ra = ra === undefined ? 2 : ra;
+      var rb = SHOT_ORDER[shotOf(b.k)]; rb = rb === undefined ? 2 : rb;
+      return ra !== rb ? ra - rb : a.n - b.n;
+    });
   }
 
   /* ---- picked 操作（女優隨意可以重複） ---- */
@@ -870,7 +881,7 @@
   }
 
   function renderWishPage() {
-    var list = state.picked.slice().sort(function (a, b) { return a.n - b.n; });
+    var list = sortedPicked();
     el.wpCount.textContent = list.length;
     el.wpConfirm.disabled = false;
     el.wpConfirm.textContent = "確認清單";
@@ -1012,7 +1023,7 @@
   });
 
   el.wpCopy.addEventListener("click", function () {
-    var list = state.picked.slice().sort(function (a, b) { return a.n - b.n; });
+    var list = sortedPicked();
     var seen = {};
     var lines = list.map(function (it) {
       var m = shotOf(it.k);
@@ -1030,10 +1041,92 @@
     } else { fallbackCopy(text, done); }
   });
 
+  /* ---- 同步俾同事：確認清單 → 上傳 → 出 QR code ---- */
+  var API_ORDER = "api/order";
+
+  function orderItems() {
+    return sortedPicked().map(function (it) {
+      var o = { label: itemLabel(it), shot: shotOf(it.k) || "", kind: "pose", thumb: "" };
+      if (isAny(it.n)) {
+        o.kind = "any";
+      } else if (isCustom(it.n)) {
+        o.kind = "custom";
+      } else {
+        o.kind = isStar(it.n) ? "star" : "pose";
+        var p = pose(it.n);
+        if (p && p.thumb) o.thumb = p.thumb;
+      }
+      return o;
+    });
+  }
+
+  function closeSyncModal() {
+    if (!el.syncModal) return;
+    el.syncModal.classList.remove("is-open");
+    document.body.classList.remove("no-scroll");
+  }
+
+  function openSyncModal(url, id) {
+    if (!el.syncModal) return;
+    el.syncId.textContent = id || "\u2014";
+    el.syncLink.value = url || "";
+    try {
+      if (typeof window.qrcode === "function") {
+        var qr = window.qrcode(0, "M");   // 0 = 自動揀版本
+        qr.addData(url);
+        qr.make();
+        el.syncQr.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+      } else {
+        el.syncQr.innerHTML = '<span class="sync-qr-loading">QR 載入失敗</span>';
+      }
+    } catch (e) {
+      el.syncQr.innerHTML = '<span class="sync-qr-loading">QR 載入失敗</span>';
+    }
+    el.syncModal.classList.add("is-open");
+    document.body.classList.add("no-scroll");
+  }
+
+  el.syncClose.addEventListener("click", closeSyncModal);
+  el.syncModal.addEventListener("click", function (e) {
+    if (e.target === el.syncModal) closeSyncModal();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && el.syncModal.classList.contains("is-open")) closeSyncModal();
+  });
+  el.syncLinkCopy.addEventListener("click", function () {
+    var v = el.syncLink.value;
+    if (!v) return;
+    var done = function () { toast("已複製連結 \u2713", "gold"); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(v).then(done, function () { el.syncLink.select(); });
+    } else {
+      el.syncLink.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+    }
+  });
+
   el.wpConfirm.addEventListener("click", function () {
+    var items = orderItems();
+    if (!items.length) { toast("清單空空如也", "warn"); return; }
     el.wpConfirm.disabled = true;
-    el.wpConfirm.textContent = "已確認 \u2713";
-    toast("Wishlist 已確認 \u2713 記得交俾職員", "gold");
+    el.wpConfirm.textContent = "同步緊…";
+    fetch(API_ORDER, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items: items })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok || !d.url) throw new Error((d && d.error) || "sync_failed");
+        el.wpConfirm.textContent = "已確認 \u2713";
+        openSyncModal(d.url, d.id);
+        toast("Wishlist 已同步俾同事 \u2713", "gold");
+      })
+      .catch(function () {
+        el.wpConfirm.disabled = false;
+        el.wpConfirm.textContent = "確認清單";
+        toast("同步失敗，請再試一次", "warn");
+      });
   });
 
   function fallbackCopy(text, cb) {

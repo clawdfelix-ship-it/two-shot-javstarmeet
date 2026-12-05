@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>JAVStarMeet · 合照動作清單（同事）</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#08080a" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #08080a;
+      --panel: #14121a;
+      --line: rgba(255, 255, 255, 0.08);
+      --line-strong: rgba(255, 255, 255, 0.16);
+      --text: #f2eef6;
+      --muted: #9a94a6;
+      --gold: #d8b26c;
+      --gold-soft: #e7cf9b;
+      --wine: #c22e4f;
+      --radius: 18px;
+      --shadow: 0 22px 50px rgba(0, 0, 0, 0.5);
+      --font-display: "Playfair Display", "Noto Serif TC", serif;
+      --font-body: "Inter", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(900px 520px at 82% -8%, rgba(194, 46, 79, 0.16), transparent 60%),
+        radial-gradient(760px 480px at 6% 4%, rgba(216, 178, 108, 0.12), transparent 58%),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { width: min(760px, 100%); margin: 0 auto; padding: 26px 18px 64px; }
+    .bar { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+    .bar img { width: 40px; height: 40px; border-radius: 11px; }
+    .bar .brand { display: grid; line-height: 1.1; }
+    .bar .brand strong { font-family: var(--font-display); font-size: 19px; letter-spacing: 0.04em; }
+    .bar .brand strong em { font-style: normal; color: var(--gold); }
+    .bar .brand small { font-size: 9.5px; letter-spacing: 0.28em; color: var(--muted); margin-top: 3px; }
+    .bar .tag {
+      margin-left: auto; padding: 6px 12px; border-radius: 999px;
+      border: 1px solid rgba(216, 178, 108, 0.4);
+      background: rgba(216, 178, 108, 0.1);
+      color: var(--gold-soft); font-size: 11px; letter-spacing: 0.12em;
+    }
+    .head { margin-bottom: 20px; }
+    .head .kicker { margin: 0 0 8px; font-size: 10.5px; letter-spacing: 0.42em; color: var(--gold-soft); }
+    .head h1 { margin: 0 0 8px; font-family: var(--font-display); font-size: 28px; font-weight: 600; }
+    .head h1 em { font-style: normal; color: var(--gold); }
+    .head p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+    .meta { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 11.5px; color: var(--muted); }
+    .meta b { color: var(--gold-soft); letter-spacing: 0.16em; font-variant-numeric: tabular-nums; }
+
+    .group { margin-top: 26px; }
+    .group-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .group-head .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .group-head.phone .dot { background: linear-gradient(160deg, var(--gold-soft), var(--gold)); }
+    .group-head.polaroid .dot { background: linear-gradient(160deg, #e88ea0, var(--wine)); }
+    .group-head.other .dot { background: linear-gradient(160deg, #9a94a6, #5c5765); }
+    .group-head h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 600; }
+    .group-head .count { margin-left: auto; font-size: 11.5px; color: var(--muted); letter-spacing: 0.1em; }
+    .group-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px; }
+    .item {
+      position: relative; overflow: hidden;
+      border-radius: 14px; border: 1px solid var(--line);
+      background: var(--panel); box-shadow: var(--shadow);
+    }
+    .item img, .item .art {
+      display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: #0d0c11;
+    }
+    .item .art { display: grid; place-items: center; font-family: var(--font-display); font-size: 34px; color: var(--gold); background: rgba(216, 178, 108, 0.08); }
+    .item .cap {
+      padding: 8px 9px 10px; font-size: 11.5px; line-height: 1.35;
+      color: var(--text); word-break: break-word;
+    }
+    .item .cap small { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; letter-spacing: 0.04em; }
+    .item.is-custom .cap { color: var(--gold-soft); }
+
+    .state {
+      margin-top: 40px; text-align: center; color: var(--muted);
+      font-size: 13px; line-height: 1.7;
+    }
+    .state b { color: var(--text); }
+    .spinner {
+      width: 30px; height: 30px; margin: 0 auto 14px;
+      border: 3px solid rgba(216, 178, 108, 0.25); border-top-color: var(--gold);
+      border-radius: 50%; animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .foot { margin-top: 34px; padding-top: 18px; border-top: 1px solid var(--line); }
+    .foot .refresh {
+      padding: 9px 18px; border-radius: 999px; cursor: pointer;
+      border: 1px solid var(--line-strong); background: transparent;
+      color: var(--text); font-size: 12px; font-family: inherit;
+    }
+    .foot .refresh:hover { border-color: var(--gold); color: var(--gold-soft); }
+    .foot small { display: block; margin-top: 12px; color: var(--muted); font-size: 11px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="bar">
+      <img src="logo.png" alt="JAVSTARMEET" />
+      <span class="brand">
+        <strong>JAVSTAR<em>MEET</em></strong>
+        <small>PHOTO POSE PICKER</small>
+      </span>
+      <span class="tag">同事專用 · 只讀</span>
+    </div>
+
+    <div id="root">
+      <div class="state" id="loading">
+        <div class="spinner"></div>
+        載入緊清單…
+      </div>
+    </div>
+
+    <div class="foot" id="foot" hidden>
+      <button class="refresh" id="refresh" type="button">重新載入</button>
+      <small>此頁只供職員核對客人嘅合照動作，清單由客人確認後即時同步。</small>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+      var API = "api/order";
+      var root = document.getElementById("root");
+      var foot = document.getElementById("foot");
+      var SHOT_LABEL = { phone: "手機", polaroid: "拍立得", "": "未定" };
+      var GROUP_ORDER = ["phone", "polaroid", ""];
+      var GROUP_TITLE = { phone: "手機", polaroid: "拍立得", "": "未定影法" };
+
+      function esc(s) {
+        return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+      function idFromUrl() {
+        var m = /[?&]id=([A-Za-z0-9]+)/.exec(location.search);
+        return m ? m[1].toUpperCase() : "";
+      }
+      function show(html) { root.innerHTML = html; }
+
+      function itemHtml(it) {
+        var kind = it.kind || "pose";
+        var kindTag = kind === "star" ? "星星 POSE" : (kind === "any" ? "女優隨意" : (kind === "custom" ? "自訂動作" : ""));
+        var media;
+        if (it.thumb && (kind === "pose" || kind === "star")) {
+          var src = esc(it.thumb);
+          media = '<img src="' + src + '" loading="lazy" decoding="async" alt="' + esc(it.label) + '" onerror="this.replaceWith(Object.assign(document.createElement(\'span\'),{className:\'art\',textContent:\'?\'}))">';
+        } else {
+          media = '<span class="art" aria-hidden="true">' + (kind === "any" ? "?" : "✦") + "</span>";
+        }
+        return '<figure class="item' + (kind === "custom" ? " is-custom" : "") + '">' +
+          media +
+          '<figcaption class="cap">' + esc(it.label) +
+            (kindTag ? "<small>" + esc(kindTag) + "</small>" : "") +
+          "</figcaption>" +
+        "</figure>";
+      }
+
+      function render(order) {
+        var items = order.items || [];
+        var groups = { phone: [], polaroid: [], "": [] };
+        items.forEach(function (it) {
+          var s = GROUP_ORDER.indexOf(it.shot) !== -1 ? it.shot : "";
+          groups[s].push(it);
+        });
+
+        var html = '<div class="head">' +
+          '<p class="kicker">PHOTO POSE LIST</p>' +
+          '<h1>合照動作清單 · 共 <em>' + items.length + '</em> 張</h1>' +
+          '<p>請按下面嘅分組逐張安排（手機先，再拍立得）。</p>' +
+          '<div class="meta">' +
+            '<span>清單編號 <b>' + esc(order.id || "—") + "</b></span>" +
+            (order.ts ? '<span>確認時間 <b>' + esc(new Date(order.ts).toLocaleString("zh-HK", { hour12: false })) + "</b></span>" : "") +
+          "</div>" +
+        "</div>";
+
+        GROUP_ORDER.forEach(function (g) {
+          var arr = groups[g];
+          if (!arr.length) return;
+          html += '<section class="group">' +
+            '<div class="group-head ' + (g || "other") + '">' +
+              '<span class="dot"></span>' +
+              "<h2>" + GROUP_TITLE[g] + "</h2>" +
+              '<span class="count">' + arr.length + " 張</span>" +
+            "</div>" +
+            '<div class="group-grid">' + arr.map(itemHtml).join("") + "</div>" +
+          "</section>";
+        });
+
+        show(html);
+        foot.hidden = false;
+      }
+
+      function load() {
+        var id = idFromUrl();
+        if (!id) {
+          show('<div class="state"><b>缺少清單編號</b><br>請用客人手機上嘅 QR code，或者完整連結開啟。</div>');
+          foot.hidden = true;
+          return;
+        }
+        show('<div class="state" id="loading"><div class="spinner"></div>載入緊清單…</div>');
+        fetch(API + "?id=" + encodeURIComponent(id), { cache: "no-store" })
+          .then(function (r) { return r.json().then(function (d) { return { status: r.status, d: d }; }); })
+          .then(function (res) {
+            if (res.d && res.d.ok && res.d.order) { render(res.d.order); return; }
+            if (res.status === 404) {
+              show('<div class="state"><b>搵唔到呢個清單</b><br>編號「' + esc(id) + '」可能已經失效，請叫客人重新確認一次。</div>');
+            } else {
+              show('<div class="state"><b>載入失敗</b><br>請檢查網絡，再撳下面「重新載入」。</div>');
+            }
+            foot.hidden = false;
+          })
+          .catch(function () {
+            show('<div class="state"><b>載入失敗</b><br>請檢查網絡，再撳下面「重新載入」。</div>');
+            foot.hidden = false;
+          });
+      }
+
+      document.getElementById("refresh").addEventListener("click", load);
+      load();
+    })();
+  </script>
+</body>
+</html>

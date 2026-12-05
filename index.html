@@ -339,10 +339,28 @@
     </div>
   </div>
 
+  <!-- 同步俾同事 · 確認清單後出 QR code --------------------------- -->
+  <div class="overlay sync-overlay" id="syncModal" aria-hidden="true">
+    <div class="sync-box" role="dialog" aria-modal="true" aria-label="同步俾同事">
+      <button class="icon-btn sync-close" id="syncClose" type="button" aria-label="關閉">✕</button>
+      <p class="sync-kicker">SENT TO STAFF</p>
+      <h3>已同步俾同事 <span class="sync-tick" aria-hidden="true">✓</span></h3>
+      <p class="sync-lead">同事用手機掃描下面個 QR code，或者開條連結，就可以睇到你張清單（只讀，唔可以改）。</p>
+      <div class="sync-qr" id="syncQr"></div>
+      <div class="sync-link">
+        <input class="sync-link-input" id="syncLink" type="text" readonly />
+        <button class="btn btn-primary" id="syncLinkCopy" type="button">複製連結</button>
+      </div>
+      <p class="sync-id">清單編號 · <b id="syncId">—</b></p>
+      <p class="sync-note">唔使等，直接俾職員睇你部手機都可以。</p>
+    </div>
+  </div>
+
   <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
 
   <script src="poses.js"></script>
   <script src="stars.js"></script>
+  <script src="vendor/qrcode.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
