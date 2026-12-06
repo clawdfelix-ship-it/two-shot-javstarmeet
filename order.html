@@ -81,6 +81,23 @@
     .meta { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 11.5px; color: var(--muted); }
     .meta b { color: var(--gold-soft); letter-spacing: 0.16em; font-variant-numeric: tabular-nums; }
 
+    /* 合照數量統計：總數 / 手機 / 拍立得 */
+    .stats { display: flex; gap: 10px; margin-top: 16px; }
+    .stat {
+      flex: 1 1 0; min-width: 0; text-align: center;
+      padding: 12px 8px; border-radius: 14px;
+      border: 1px solid var(--line); background: var(--panel);
+    }
+    .stat b {
+      display: block; font-family: var(--font-display);
+      font-size: 26px; line-height: 1; font-variant-numeric: tabular-nums;
+    }
+    .stat > span { display: block; margin-top: 6px; font-size: 11.5px; color: var(--muted); letter-spacing: 0.06em; }
+    .stat > span small.jp { font-size: 9.5px; letter-spacing: 0.1em; color: var(--muted); }
+    .stat.total b { color: var(--text); }
+    .stat.phone b { color: var(--gold-soft); }
+    .stat.polaroid b { color: #f2a5b7; }
+
     .group { margin-top: 26px; }
     .group-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
     .group-head .dot { width: 10px; height: 10px; border-radius: 50%; }
@@ -294,10 +311,20 @@
           groups[s].push(it);
         });
 
+        var phoneN = groups.phone.length;
+        var polaroidN = groups.polaroid.length;
+        var stats =
+          '<div class="stats">' +
+            '<div class="stat total"><b>' + items.length + '</b><span>合照數量<small class="jp">合計</small></span></div>' +
+            '<div class="stat phone"><b>' + phoneN + '</b><span>' + twoLine("手機", "スマホ") + "</span></div>" +
+            '<div class="stat polaroid"><b>' + polaroidN + '</b><span>' + twoLine("拍立得", "チェキ") + "</span></div>" +
+          "</div>";
+
         var html = '<div class="head">' +
           '<p class="kicker">PHOTO POSE LIST</p>' +
           '<h1>合照動作清單 · 共 <em>' + items.length + '</em> 張</h1>' +
           '<p>請按下面嘅分組逐張安排（手機先，再拍立得）。<small class="jp lead-jp">スマホ → チェキ の順でお願いします</small></p>' +
+          stats +
           '<div class="meta">' +
             '<span>清單編號 <b>' + esc(order.id || "—") + "</b></span>" +
             (order.ts ? '<span>確認時間 <b>' + esc(new Date(order.ts).toLocaleString("zh-HK", { hour12: false })) + "</b></span>" : "") +
