@@ -59,10 +59,10 @@
     </section>
 
     <nav class="stepper" aria-label="流程">
-      <div class="step is-active" data-step-num="1"><i>01</i><span>定數量</span></div>
-      <div class="step" data-step-num="2"><i>02</i><span>揀動作</span></div>
-      <div class="step" data-step-num="3"><i>03</i><span>揀影法</span></div>
-      <div class="step" data-step-num="4"><i>04</i><span>確認</span></div>
+      <button class="step is-active" type="button" data-step-num="1" aria-label="1 定數量"><i>01</i><span>定數量</span></button>
+      <button class="step" type="button" data-step-num="2" aria-label="2 揀動作"><i>02</i><span>揀動作</span></button>
+      <button class="step" type="button" data-step-num="3" aria-label="3 揀影法"><i>03</i><span>揀影法</span></button>
+      <button class="step" type="button" data-step-num="4" aria-label="4 確認"><i>04</i><span>確認</span></button>
     </nav>
 
     <!-- STEP 1 : QUANTITY -->
@@ -70,7 +70,7 @@
       <div class="panel-head">
         <h2>先定你想影幾多張</h2>
         <p>每張相揀一個動作。</p>
-        <p class="panel-note">揀 <b>3 張</b>解鎖 <b>1 個</b>星星 POSE；揀 <b>5 張</b>或以上可<b>任意揀</b>。</p>
+        <p class="panel-note">星星 POSE 同普通動作一樣，都係佔一張相：揀 <b>3 張</b>最多可以有 <b>1 張</b>係星星 POSE；揀 <b>5 張</b>或以上就<b>任意揀</b>。</p>
       </div>
       <div class="chips" id="qtyChips"></div>
       <div class="panel-cta">
@@ -104,21 +104,22 @@
         </div>
       </div>
 
-      <p class="step-tip" id="pickTip">撳動作卡就可以加入清單；揀夠張數先可以撳「揀影法」。</p>
+      <p class="step-tip" id="pickTip">撳動作卡就可以加入清單；攞唔定主意嘅，可以揀「女優隨意」交俾女優決定。揀夠張數先可以撳「揀影法」。</p>
 
       <div class="grid" id="poseGrid"></div>
-      <p class="grid-end" id="gridEnd">- 全部 80 個動作 -</p>
+      <p class="grid-end" id="gridEnd">- 全部動作 -</p>
 
       <!-- 星星 POSE · 需解鎖 -->
       <div class="star-zone is-locked" id="starZone">
         <div class="star-zone-head">
           <span class="star-zone-kicker">★ STAR POSE</span>
           <h3>星星 POSE</h3>
+          <p class="star-zone-def">星星 POSE 係女優加推嘅特別動作，同普通動作一樣，揀一個就佔一張相。</p>
           <div class="star-rule">
-            <span class="star-rule-chip"><b>3</b> 張 → 解鎖揀 <b>1</b> 個</span>
+            <span class="star-rule-chip"><b>3</b> 張 → 最多 <b>1 張</b>星星 POSE</span>
             <span class="star-rule-chip"><b>5</b> 張或以上 → <b>任意揀</b></span>
           </div>
-          <p class="star-zone-note" id="starZoneNote">揀 3 張可揀 1 個星星 POSE，揀 5 張或以上可以任意揀。</p>
+          <p class="star-zone-note" id="starZoneNote">揀 3 張最多可以有 1 張係星星 POSE，揀 5 張或以上可以任意揀。</p>
         </div>
         <div class="grid star-grid" id="starGrid"></div>
       </div>
@@ -146,11 +147,13 @@
         <h2>你揀咗 <em id="wpCount">0</em> 個動作</h2>
         <p class="lead">核對一下清單。撳「確認並同步」就會傳俾同事，確認前可隨時返去改。</p>
       </div>
+      <p class="wp-summary" id="wpSummary"></p>
       <div class="wish-page-grid" id="wpGrid"></div>
       <p class="wp-note is-hidden" id="wpNote">＊自訂動作不一定可用，由女優決定</p>
       <div class="wish-page-actions">
         <button class="btn btn-ghost" id="wpBack" type="button">返回改動作</button>
         <button class="btn btn-ghost" id="wpCopy" type="button">複製清單</button>
+        <button class="btn btn-ghost is-hidden" id="wpQr" type="button">再睇 QR</button>
         <button class="btn btn-primary" id="wpConfirm" type="button">確認並同步</button>
       </div>
     </section>
@@ -237,7 +240,7 @@
           <div class="admin-poses" id="alGrid"></div>
 
           <h4 class="admin-sub2">星星 POSE（需解鎖）</h4>
-          <p class="admin-hint">星星 POSE 係獨立一組。女優剔咗嘅星星 POSE，客人要先揀夠張數先解鎖到（3 張可揀 1 個，5 張或以上任意揀）。</p>
+          <p class="admin-hint">星星 POSE 係獨立一組。女優剔咗嘅星星 POSE，客人要先揀夠張數先解鎖到（揀 3 張最多可以有 1 張係星星 POSE，5 張或以上任意揀）。</p>
           <div class="admin-posetools">
             <span class="admin-count" id="alStarNum">—</span>
             <button class="btn btn-ghost btn-mini" id="alStarAll" type="button">全開</button>
@@ -267,7 +270,7 @@
   <footer class="foot">
     <span>JAVStarMeet · 合照動作挑選</span>
     <span class="dot">·</span>
-    <span>80 Poses</span>
+    <span id="footPoses">Poses</span>
   </footer>
 
   <!-- WISHLIST DRAWER -->

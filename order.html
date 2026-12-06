@@ -52,6 +52,27 @@
       background: rgba(216, 178, 108, 0.1);
       color: var(--gold-soft); font-size: 11px; letter-spacing: 0.12em;
     }
+    /* 清單編號查詢 ------------------------------------------- */
+    .lookup { display: flex; gap: 8px; margin-bottom: 22px; }
+    .lookup input {
+      flex: 1 1 auto; min-width: 0;
+      padding: 12px 14px; border-radius: 12px;
+      border: 1px solid var(--line-strong);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text); font-family: inherit; font-size: 15px; font-weight: 600;
+      letter-spacing: 0.22em; text-transform: uppercase;
+      font-variant-numeric: tabular-nums;
+    }
+    .lookup input::placeholder { letter-spacing: 0.02em; text-transform: none; font-weight: 400; color: var(--muted); }
+    .lookup input:focus { outline: none; border-color: var(--gold); }
+    .lookup button {
+      flex: 0 0 auto; cursor: pointer;
+      padding: 12px 22px; border-radius: 12px; border: 1px solid transparent;
+      background: linear-gradient(150deg, var(--gold-soft), var(--gold) 60%, #b98f47);
+      color: #1a090e; font-family: inherit; font-size: 15px; font-weight: 700;
+    }
+    .lookup button:hover { filter: brightness(1.06); }
+
     .head { margin-bottom: 20px; }
     .head .kicker { margin: 0 0 8px; font-size: 10.5px; letter-spacing: 0.42em; color: var(--gold-soft); }
     .head h1 { margin: 0 0 8px; font-family: var(--font-display); font-size: 28px; font-weight: 600; }
@@ -140,6 +161,12 @@
       <span class="tag">同事專用 · 只讀</span>
     </div>
 
+    <form class="lookup" id="lookup" autocomplete="off">
+      <input id="idInput" type="text" inputmode="text" spellcheck="false"
+             placeholder="輸入清單編號（例如 A1B2C3）" aria-label="清單編號" />
+      <button type="submit">查詢</button>
+    </form>
+
     <div id="root">
       <div class="state" id="loading">
         <div class="spinner"></div>
@@ -159,6 +186,8 @@
       var API = "api/order";
       var root = document.getElementById("root");
       var foot = document.getElementById("foot");
+      var lookup = document.getElementById("lookup");
+      var idInput = document.getElementById("idInput");
       var SHOT_LABEL = { phone: "手機", polaroid: "拍立得", "": "未定" };
       var GROUP_ORDER = ["phone", "polaroid", ""];
       var GROUP_TITLE = { phone: "手機", polaroid: "拍立得", "": "未定影法" };
@@ -171,6 +200,10 @@
       function idFromUrl() {
         var m = /[?&]id=([A-Za-z0-9]+)/.exec(location.search);
         return m ? m[1].toUpperCase() : "";
+      }
+      /* 正規化輸入嘅編號：只留英數、轉大寫 */
+      function normId(s) {
+        return String(s == null ? "" : s).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16);
       }
       function show(html) { root.innerHTML = html; }
 
@@ -230,20 +263,23 @@
         foot.hidden = false;
       }
 
-      function load() {
-        var id = idFromUrl();
+      function load(id) {
+        id = normId(id || idFromUrl());
+        if (idInput) idInput.value = id;
         if (!id) {
-          show('<div class="state"><b>缺少清單編號</b><br>請用客人手機上嘅 QR code，或者完整連結開啟。</div>');
+          show('<div class="state"><b>未輸入清單編號</b><br>喺上面輸入客人嘅清單編號，或者掃描佢手機上嘅 QR code 開啟。</div>');
           foot.hidden = true;
           return;
         }
+        /* 更新網址，方便複製／重新載入當前清單 */
+        try { history.replaceState(null, "", location.pathname + "?id=" + encodeURIComponent(id)); } catch (e) {}
         show('<div class="state" id="loading"><div class="spinner"></div>載入緊清單…</div>');
         fetch(API + "?id=" + encodeURIComponent(id), { cache: "no-store" })
           .then(function (r) { return r.json().then(function (d) { return { status: r.status, d: d }; }); })
           .then(function (res) {
             if (res.d && res.d.ok && res.d.order) { render(res.d.order); return; }
             if (res.status === 404) {
-              show('<div class="state"><b>搵唔到呢個清單</b><br>編號「' + esc(id) + '」可能已經失效，請叫客人重新確認一次。</div>');
+              show('<div class="state"><b>搵唔到呢個清單</b><br>編號「' + esc(id) + '」可能已經失效，請叫客人重新確認一次，或者喺上面輸入另一個編號。</div>');
             } else {
               show('<div class="state"><b>載入失敗</b><br>請檢查網絡，再撳下面「重新載入」。</div>');
             }
@@ -255,7 +291,14 @@
           });
       }
 
-      document.getElementById("refresh").addEventListener("click", load);
+      document.getElementById("refresh").addEventListener("click", function () {
+        load(idInput ? idInput.value : idFromUrl());
+      });
+      if (lookup) lookup.addEventListener("submit", function (e) {
+        e.preventDefault();
+        load(idInput ? idInput.value : "");
+        if (idInput) idInput.blur();
+      });
       load();
     })();
   </script>

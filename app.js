@@ -35,8 +35,8 @@
     lightbox: $("lightbox"), lbImg: $("lbImg"), lbCap: $("lbCap"), lbPrev: $("lbPrev"), lbNext: $("lbNext"), lbClose: $("lbClose"),
     shotPage: $("shotPage"), shotGrid: $("shotGrid"), shotHint: $("shotHint"),
     shBack: $("shBack"), shConfirm: $("shConfirm"),
-    wishPage: $("wishPage"), wpGrid: $("wpGrid"), wpCount: $("wpCount"),
-    wpBack: $("wpBack"), wpCopy: $("wpCopy"), wpConfirm: $("wpConfirm"),
+    wishPage: $("wishPage"), wpGrid: $("wpGrid"), wpCount: $("wpCount"), wpSummary: $("wpSummary"),
+    wpBack: $("wpBack"), wpCopy: $("wpCopy"), wpQr: $("wpQr"), wpConfirm: $("wpConfirm"),
     popularBtn: $("popularBtn"), suggestBtn: $("suggestBtn"),
     popularPage: $("popularPage"), popGrid: $("popGrid"), popTotal: $("popTotal"), popBack: $("popBack"),
     suggestPage: $("suggestPage"), sugBack: $("sugBack"),
@@ -57,6 +57,7 @@
     stepModal: $("stepModal"), stepTag: $("stepTag"), stepTitle: $("stepTitle"),
     stepMsg: $("stepMsg"), stepStay: $("stepStay"), stepGo: $("stepGo"),
     noticeModal: $("noticeModal"), noticeOk: $("noticeOk"), noticeCancel: $("noticeCancel"),
+    gridEnd: $("gridEnd"), footPoses: $("footPoses"),
     toastWrap: $("toastWrap")
   };
   var steps = Array.prototype.slice.call(document.querySelectorAll(".step"));
@@ -353,7 +354,7 @@
   el.startBtn.addEventListener("click", function () {
     el.pickSection.classList.remove("is-hidden");
     track("start_picking", { count: state.count });
-    openStepModal(2, "開始揀動作",
+    openStepModal(2, "點揀動作？",
       "撳動作卡片就可以加入清單。揀夠 " + state.count + " 張就可以去下一步揀影法。",
       "開始揀", function () {
         if (state.count >= 3 && el.starZone) {
@@ -396,7 +397,7 @@
       card.innerHTML =
         '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="' + label(p.n) + '">' +
         '<span class="card-check">\u2713</span>' +
-        '<span class="card-zoom" role="button" tabindex="0" aria-label="睇大圖">' + ZOOM_SVG + "</span>" +
+        '<button class="card-zoom" type="button" aria-label="睇大圖">' + ZOOM_SVG + "</button>" +
         '<span class="card-foot">' +
           '<span class="card-tag"><em>POSE</em><b>' + pad(p.n) + "</b></span>" +
           '<button class="card-vote" type="button" aria-label="投一票" aria-pressed="false">' + HEART_SVG + "<b>0</b></button>" +
@@ -610,7 +611,7 @@
         '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="' + label(n) + '">' +
         '<span class="card-check">\u2713</span>' +
         '<span class="card-lock" aria-hidden="true">' + LOCK_SVG + "</span>" +
-        '<span class="card-zoom" role="button" tabindex="0" aria-label="睇大圖">' + ZOOM_SVG + "</span>" +
+        '<button class="card-zoom" type="button" aria-label="睇大圖">' + ZOOM_SVG + "</button>" +
         '<span class="card-foot">' +
           '<span class="card-tag"><em>\u2605</em><b>' + pad(p.n) + "</b></span>" +
         "</span>";
@@ -635,11 +636,11 @@
     el.starZone.classList.toggle("is-locked", lim === 0);
     if (el.starZoneNote) {
       if (lim === 0) {
-        el.starZoneNote.innerHTML = '揀滿 <span class="hl">3 張</span>就可以解鎖，揀到 <span class="hl">5 張或以上</span>任意揀。';
+        el.starZoneNote.innerHTML = '揀滿 <span class="hl">3 張</span>先解鎖到星星 POSE（最多 1 張）；揀到 <span class="hl">5 張或以上</span>就任意揀。';
       } else if (lim === Infinity) {
-        el.starZoneNote.innerHTML = '已全面解鎖：星星 POSE <span class="hl">任意揀</span>。';
+        el.starZoneNote.innerHTML = '已全面解鎖：星星 POSE <span class="hl">任意揀</span>（每個佔一張相）。';
       } else {
-        el.starZoneNote.innerHTML = '已解鎖：可以揀 <span class="hl">1 個</span>星星 POSE。揀到 <span class="hl">5 張或以上</span>就任意揀。';
+        el.starZoneNote.innerHTML = '已解鎖：最多可以有 <span class="hl">1 張</span>係星星 POSE。揀到 <span class="hl">5 張或以上</span>就任意揀。';
       }
     }
     Array.prototype.forEach.call(el.starGrid.children, function (c) {
@@ -708,6 +709,13 @@
     renderWishlist();
     syncShot();
     syncStepper();
+    paintCounts();
+  }
+
+  /* 動態數目：格尾標示實際動作數（跟女優開放清單）、footer 顯示總數 */
+  function paintCounts() {
+    if (el.gridEnd) el.gridEnd.textContent = "- 全部 " + visPoses().length + " 個動作（編號未必連續）-";
+    if (el.footPoses) el.footPoses.textContent = TOTAL + " Poses";
   }
 
   function syncStepper() {
@@ -718,12 +726,38 @@
     if (shotsReady()) active = 4;
     if (currentView === "shot") active = 3;
     if (currentView === "wishlist") active = 4;
+    var reach = { 1: true, 2: state.count > 0, 3: full, 4: shotsReady() };
     steps.forEach(function (s, i) {
       var idx = i + 1;
       s.classList.toggle("is-active", idx === active);
       s.classList.toggle("is-done", idx < active);
+      s.classList.toggle("is-reachable", !!reach[idx]);
     });
   }
+
+  /* 撳頂部步驟可以直接跳去嗰步（未做到嘅步驟會提示） */
+  function goStep(n) {
+    if (n === 1) {
+      closeDrawer();
+      showView("pick");
+      if (el.qtySection) el.qtySection.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else if (n === 2) {
+      if (!state.count) { toast("先喺上面揀你想影幾多張", "warn"); return; }
+      el.pickSection.classList.remove("is-hidden");
+      closeDrawer();
+      showView("pick");
+      el.pickSection.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else if (n === 3) {
+      if (!state.count || state.picked.length !== state.count) { toast("要揀齊動作先可以揀影法", "warn"); return; }
+      openShotPage();
+    } else if (n === 4) {
+      if (!shotsReady()) { toast("仲有動作未揀影法", "warn"); return; }
+      openWishPage();
+    }
+  }
+  Array.prototype.forEach.call(steps, function (s) {
+    s.addEventListener("click", function () { goStep(parseInt(s.dataset.stepNum, 10)); });
+  });
 
   function renderWishlist() {
     el.wishList.innerHTML = "";
@@ -974,6 +1008,25 @@
     el.wpConfirm.textContent = "確認並同步";
     el.wpGrid.innerHTML = "";
     el.wpNote.classList.toggle("is-hidden", !state.picked.some(function (it) { return isCustom(it.n); }));
+
+    /* 清單摘要：手機 / 拍立得各幾張 */
+    var nPhone = 0, nPolaroid = 0;
+    list.forEach(function (it) {
+      var m = shotOf(it.k);
+      if (m === "phone") nPhone++; else if (m === "polaroid") nPolaroid++;
+    });
+    if (el.wpSummary) {
+      el.wpSummary.textContent = list.length
+        ? ("共 " + list.length + " 張 · 手機 " + nPhone + " 張 · 拍立得 " + nPolaroid + " 張")
+        : "";
+      el.wpSummary.classList.toggle("is-hidden", !list.length);
+    }
+    /* 「再睇 QR」：只有同上次已同步嘅清單一樣先顯示（避免開新清單編號） */
+    if (el.wpQr) {
+      var reusable = !!(lastOrder.url && lastOrder.sig === orderSig(orderItems()));
+      el.wpQr.classList.toggle("is-hidden", !reusable);
+    }
+
     if (!list.length) {
       var empty = document.createElement("p");
       empty.className = "wish-page-empty";
@@ -1131,6 +1184,21 @@
 
   /* ---- 同步俾同事：確認清單 → 上傳 → 出 QR code ---- */
   var API_ORDER = "api/order";
+  var LAST_ORDER_KEY = "javstar_last_order_v1";
+  var lastOrder = { url: "", id: "", sig: "" };
+
+  function orderSig(items) { try { return JSON.stringify(items); } catch (e) { return ""; } }
+  function loadLastOrder() {
+    try {
+      var s = JSON.parse(localStorage.getItem(LAST_ORDER_KEY) || "null");
+      if (s && typeof s === "object" && s.url) {
+        lastOrder = { url: String(s.url), id: String(s.id || ""), sig: String(s.sig || "") };
+      }
+    } catch (e) {}
+  }
+  function saveLastOrder() {
+    try { localStorage.setItem(LAST_ORDER_KEY, JSON.stringify(lastOrder)); } catch (e) {}
+  }
 
   function orderItems() {
     return sortedPicked().map(function (it) {
@@ -1205,6 +1273,8 @@
       .then(function (d) {
         if (!d || !d.ok || !d.url) throw new Error((d && d.error) || "sync_failed");
         el.wpConfirm.textContent = "已確認 \u2713";
+        lastOrder = { url: d.url, id: d.id || "", sig: orderSig(items) };
+        saveLastOrder();
         openSyncModal(d.url, d.id);
         toast("Wishlist 已同步俾同事 \u2713", "gold");
       })
@@ -1218,9 +1288,19 @@
   el.wpConfirm.addEventListener("click", function () {
     var items = orderItems();
     if (!items.length) { toast("清單空空如也", "warn"); return; }
+    /* 同上次已同步嘅清單一模一樣 → 直接再開同一個 QR，唔會出新編號 */
+    if (lastOrder.url && lastOrder.sig === orderSig(items)) {
+      openSyncModal(lastOrder.url, lastOrder.id);
+      toast("呢張清單已經同步過，編號不變", "gold");
+      return;
+    }
     /* 最後確認：先彈免責提示，撳「我明白」先同步並出 QR code */
     track("confirm_notice");
     openNoticeModal(function () { syncOrder(items); });
+  });
+
+  if (el.wpQr) el.wpQr.addEventListener("click", function () {
+    if (lastOrder.url) openSyncModal(lastOrder.url, lastOrder.id);
   });
 
   function fallbackCopy(text, cb) {
@@ -2152,6 +2232,7 @@
   /* ---- boot ---- */
   load();
   loadVoteLocal();
+  loadLastOrder();
   buildChips();
   buildGrid();
   renderCustomGrid();
