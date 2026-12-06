@@ -82,18 +82,23 @@
     .meta b { color: var(--gold-soft); letter-spacing: 0.16em; font-variant-numeric: tabular-nums; }
 
     /* 合照數量統計：總數 / 手機 / 拍立得 */
-    .stats { display: flex; gap: 10px; margin-top: 16px; }
+    .stats { display: flex; gap: 10px; margin-top: 18px; }
     .stat {
       flex: 1 1 0; min-width: 0; text-align: center;
-      padding: 12px 8px; border-radius: 14px;
-      border: 1px solid var(--line); background: var(--panel);
+      padding: 18px 8px 16px; border-radius: 16px;
+      border: 1px solid var(--line-strong); background: var(--panel);
     }
     .stat b {
       display: block; font-family: var(--font-display);
-      font-size: 26px; line-height: 1; font-variant-numeric: tabular-nums;
+      font-size: 44px; font-weight: 700; line-height: 1;
+      letter-spacing: 0.02em; font-variant-numeric: tabular-nums;
     }
-    .stat > span { display: block; margin-top: 6px; font-size: 11.5px; color: var(--muted); letter-spacing: 0.06em; }
-    .stat > span small.jp { font-size: 9.5px; letter-spacing: 0.1em; color: var(--muted); }
+    .stat b small {
+      font-family: var(--font-body); font-size: 15px; font-weight: 600;
+      margin-left: 3px; letter-spacing: 0;
+    }
+    .stat > span { display: block; margin-top: 9px; font-size: 13px; font-weight: 600; color: var(--text); letter-spacing: 0.06em; }
+    .stat > span small.jp { font-size: 10.5px; font-weight: 500; letter-spacing: 0.14em; color: var(--muted); }
     .stat.total b { color: var(--text); }
     .stat.phone b { color: var(--gold-soft); }
     .stat.polaroid b { color: #f2a5b7; }
@@ -315,9 +320,9 @@
         var polaroidN = groups.polaroid.length;
         var stats =
           '<div class="stats">' +
-            '<div class="stat total"><b>' + items.length + '</b><span>合照數量<small class="jp">合計</small></span></div>' +
-            '<div class="stat phone"><b>' + phoneN + '</b><span>' + twoLine("手機", "スマホ") + "</span></div>" +
-            '<div class="stat polaroid"><b>' + polaroidN + '</b><span>' + twoLine("拍立得", "チェキ") + "</span></div>" +
+            '<div class="stat total"><b>' + items.length + '<small>張</small></b><span>合照數量<small class="jp">合計</small></span></div>' +
+            '<div class="stat phone"><b>' + phoneN + '<small>張</small></b><span>' + twoLine("手機", "スマホ") + "</span></div>" +
+            '<div class="stat polaroid"><b>' + polaroidN + '<small>張</small></b><span>' + twoLine("拍立得", "チェキ") + "</span></div>" +
           "</div>";
 
         var html = '<div class="head">' +
