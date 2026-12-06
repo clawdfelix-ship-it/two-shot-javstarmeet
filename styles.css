@@ -731,7 +731,7 @@ main {
 .cm-note { margin-top: 14px; }
 .cm-actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 16px; }
 
-/* 同步俾同事 · QR code --------------------------------------- */
+/* 同步俾同事 · 清單編號 -------------------------------------- */
 .sync-overlay { z-index: 95; }
 .sync-box {
   position: relative;
@@ -760,30 +760,17 @@ main {
   margin: 0 auto 18px; max-width: 34ch;
   font-size: 12.5px; line-height: 1.65; color: var(--muted);
 }
-.sync-qr {
-  display: grid; place-items: center;
-  width: 216px; height: 216px; margin: 0 auto 18px;
-  padding: 12px; border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+.sync-id-label { margin: 4px 0 8px; font-size: 11px; letter-spacing: 0.24em; color: var(--muted); }
+.sync-id-big {
+  margin: 0 auto;
+  font-family: var(--font-display);
+  font-size: 54px; font-weight: 700; line-height: 1;
+  letter-spacing: 0.22em; text-indent: 0.22em;
+  color: var(--gold-soft);
+  font-variant-numeric: tabular-nums;
+  -webkit-user-select: all; user-select: all;
 }
-.sync-qr svg { width: 100%; height: 100%; display: block; }
-.sync-qr .sync-qr-loading { font-size: 12px; color: #666; }
-.sync-link { display: flex; gap: 10px; align-items: stretch; }
-.sync-link-input {
-  flex: 1; min-width: 0;
-  padding: 11px 13px;
-  border-radius: 12px;
-  border: 1px solid var(--line-strong);
-  background: rgba(0, 0, 0, 0.32);
-  color: var(--text);
-  font-size: 12.5px; letter-spacing: 0.02em;
-}
-.sync-link-input:focus { outline: none; border-color: var(--gold); }
-.sync-link .btn { white-space: nowrap; }
-.sync-id { margin: 14px 0 0; font-size: 11.5px; color: var(--muted); letter-spacing: 0.06em; }
-.sync-id b { color: var(--gold-soft); font-variant-numeric: tabular-nums; letter-spacing: 0.16em; }
-.sync-note { margin: 6px 0 0; font-size: 11px; color: var(--muted); }
+.sync-note { margin: 16px 0 0; font-size: 11.5px; color: var(--muted); }
 
 /* 粉絲建議 · Telegram CTA ------------------------------------ */
 .tg-cta {
@@ -1553,4 +1540,7 @@ body.view-suggest #pickSection { display: none; }
   #qtySection .panel-cta { gap: 10px; }
   #qtySection .panel-cta .btn { min-height: 44px; padding: 12px 18px; font-size: 13px; gap: 6px; }
   #qtySection .hint { font-size: 11.5px; }
+
+  /* 同步完成 · 清單編號放大顯示 */
+  .sync-id-big { font-size: 46px; }
 }

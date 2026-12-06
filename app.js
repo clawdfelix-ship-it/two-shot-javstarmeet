@@ -52,8 +52,7 @@
     customModal: $("customModal"), cmClose: $("cmClose"), cmDrop: $("cmDrop"), cmFile: $("cmFile"),
     cmPreview: $("cmPreview"), cmDropText: $("cmDropText"), cmNote: $("cmNote"),
     cmSave: $("cmSave"), cmCancel: $("cmCancel"),
-    syncModal: $("syncModal"), syncQr: $("syncQr"), syncLink: $("syncLink"),
-    syncId: $("syncId"), syncClose: $("syncClose"), syncLinkCopy: $("syncLinkCopy"),
+    syncModal: $("syncModal"), syncId: $("syncId"), syncClose: $("syncClose"),
     stepModal: $("stepModal"), stepTag: $("stepTag"), stepTitle: $("stepTitle"),
     stepMsg: $("stepMsg"), stepStay: $("stepStay"), stepGo: $("stepGo"),
     noticeModal: $("noticeModal"), noticeOk: $("noticeOk"), noticeCancel: $("noticeCancel"),
@@ -1021,9 +1020,9 @@
         : "";
       el.wpSummary.classList.toggle("is-hidden", !list.length);
     }
-    /* 「再睇 QR」：只有同上次已同步嘅清單一樣先顯示（避免開新清單編號） */
+    /* 「再看清單編號」：只有同上次已同步嘅清單一樣先顯示（避免開新清單編號） */
     if (el.wpQr) {
-      var reusable = !!(lastOrder.url && lastOrder.sig === orderSig(orderItems()));
+      var reusable = !!(lastOrder.id && lastOrder.sig === orderSig(orderItems()));
       el.wpQr.classList.toggle("is-hidden", !reusable);
     }
 
@@ -1182,7 +1181,7 @@
     } else { fallbackCopy(text, done); }
   });
 
-  /* ---- 同步俾同事：確認清單 → 上傳 → 出 QR code ---- */
+  /* ---- 同步俾同事：確認清單 → 上傳 → 顯示清單編號 ---- */
   var API_ORDER = "api/order";
   var LAST_ORDER_KEY = "javstar_last_order_v1";
   var lastOrder = { url: "", id: "", sig: "" };
@@ -1222,22 +1221,9 @@
     document.body.classList.remove("no-scroll");
   }
 
-  function openSyncModal(url, id) {
+  function openSyncModal(id) {
     if (!el.syncModal) return;
     el.syncId.textContent = id || "\u2014";
-    el.syncLink.value = url || "";
-    try {
-      if (typeof window.qrcode === "function") {
-        var qr = window.qrcode(0, "M");   // 0 = 自動揀版本
-        qr.addData(url);
-        qr.make();
-        el.syncQr.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
-      } else {
-        el.syncQr.innerHTML = '<span class="sync-qr-loading">QR 載入失敗</span>';
-      }
-    } catch (e) {
-      el.syncQr.innerHTML = '<span class="sync-qr-loading">QR 載入失敗</span>';
-    }
     el.syncModal.classList.add("is-open");
     document.body.classList.add("no-scroll");
   }
@@ -1248,17 +1234,6 @@
   });
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && el.syncModal.classList.contains("is-open")) closeSyncModal();
-  });
-  el.syncLinkCopy.addEventListener("click", function () {
-    var v = el.syncLink.value;
-    if (!v) return;
-    var done = function () { toast("已複製連結 \u2713", "gold"); };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(v).then(done, function () { el.syncLink.select(); });
-    } else {
-      el.syncLink.select();
-      try { document.execCommand("copy"); done(); } catch (e) {}
-    }
   });
 
   function syncOrder(items) {
@@ -1271,11 +1246,11 @@
     })
       .then(function (r) { return r.json(); })
       .then(function (d) {
-        if (!d || !d.ok || !d.url) throw new Error((d && d.error) || "sync_failed");
+        if (!d || !d.ok || !d.id) throw new Error((d && d.error) || "sync_failed");
         el.wpConfirm.textContent = "已確認 \u2713";
-        lastOrder = { url: d.url, id: d.id || "", sig: orderSig(items) };
+        lastOrder = { url: d.url || "", id: d.id || "", sig: orderSig(items) };
         saveLastOrder();
-        openSyncModal(d.url, d.id);
+        openSyncModal(d.id);
         toast("Wishlist 已同步俾同事 \u2713", "gold");
       })
       .catch(function () {
@@ -1288,19 +1263,19 @@
   el.wpConfirm.addEventListener("click", function () {
     var items = orderItems();
     if (!items.length) { toast("清單空空如也", "warn"); return; }
-    /* 同上次已同步嘅清單一模一樣 → 直接再開同一個 QR，唔會出新編號 */
-    if (lastOrder.url && lastOrder.sig === orderSig(items)) {
-      openSyncModal(lastOrder.url, lastOrder.id);
+    /* 同上次已同步嘅清單一模一樣 → 直接再顯示同一個編號，唔會出新編號 */
+    if (lastOrder.id && lastOrder.sig === orderSig(items)) {
+      openSyncModal(lastOrder.id);
       toast("呢張清單已經同步過，編號不變", "gold");
       return;
     }
-    /* 最後確認：先彈免責提示，撳「我明白」先同步並出 QR code */
+    /* 最後確認：先彈免責提示，撳「我明白」先同步並顯示清單編號 */
     track("confirm_notice");
     openNoticeModal(function () { syncOrder(items); });
   });
 
   if (el.wpQr) el.wpQr.addEventListener("click", function () {
-    if (lastOrder.url) openSyncModal(lastOrder.url, lastOrder.id);
+    if (lastOrder.id) openSyncModal(lastOrder.id);
   });
 
   function fallbackCopy(text, cb) {

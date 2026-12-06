@@ -162,8 +162,8 @@
     </div>
 
     <form class="lookup" id="lookup" autocomplete="off">
-      <input id="idInput" type="text" inputmode="text" spellcheck="false"
-             placeholder="輸入清單編號（例如 A1B2C3）" aria-label="清單編號" />
+      <input id="idInput" type="text" inputmode="numeric" maxlength="4" spellcheck="false"
+             placeholder="輸入清單編號（例如 1234）" aria-label="清單編號" />
       <button type="submit">查詢</button>
     </form>
 
@@ -267,7 +267,7 @@
         id = normId(id || idFromUrl());
         if (idInput) idInput.value = id;
         if (!id) {
-          show('<div class="state"><b>未輸入清單編號</b><br>喺上面輸入客人嘅清單編號，或者掃描佢手機上嘅 QR code 開啟。</div>');
+          show('<div class="state"><b>未輸入清單編號</b><br>喺上面輸入客人嘅清單編號（4 位數字），或者叫客人讀俾你聽。</div>');
           foot.hidden = true;
           return;
         }

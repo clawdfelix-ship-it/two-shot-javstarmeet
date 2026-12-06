@@ -1,8 +1,8 @@
 /* ============================================================
    /api/order
    POST { items: [ { label, shot, thumb, kind } ] }
-        → { ok, id, url }   產生 6 位短編號，長期保存
-   GET  ?id=XXXXXX → { ok, order: { id, items, ts } }
+        → { ok, id, url }   產生 4 位數字編號，長期保存
+   GET  ?id=1234 → { ok, order: { id, items, ts } }
    儲存：Upstash Redis HASH  key = jvm:orders，field = id，value = JSON
    環境變數（Vercel 連結 store 後自動注入）：
      KV_REST_API_URL / KV_REST_API_TOKEN
@@ -14,8 +14,8 @@ var crypto = require("crypto");
 var KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 var KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 var KEY = "jvm:orders";
-var ALPHA = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // 去掉易混淆嘅 I L O 0 1
-var ID_LEN = 6;
+var ALPHA = "0123456789"; // 4 位數字編號，簡單易讀
+var ID_LEN = 4;
 var MAX_ITEMS = 30;
 var KINDS = { pose: 1, star: 1, any: 1, custom: 1 };
 var SHOTS = { phone: 1, polaroid: 1 };

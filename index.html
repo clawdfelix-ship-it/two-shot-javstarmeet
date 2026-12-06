@@ -153,7 +153,7 @@
       <div class="wish-page-actions">
         <button class="btn btn-ghost" id="wpBack" type="button">返回改動作</button>
         <button class="btn btn-ghost" id="wpCopy" type="button">複製清單</button>
-        <button class="btn btn-ghost is-hidden" id="wpQr" type="button">再睇 QR</button>
+        <button class="btn btn-ghost is-hidden" id="wpQr" type="button">再看清單編號</button>
         <button class="btn btn-primary" id="wpConfirm" type="button">確認並同步</button>
       </div>
     </section>
@@ -344,20 +344,16 @@
     </div>
   </div>
 
-  <!-- 同步俾同事 · 確認清單後出 QR code --------------------------- -->
+  <!-- 同步俾同事 · 確認清單後顯示清單編號 ---------------------- -->
   <div class="overlay sync-overlay" id="syncModal" aria-hidden="true">
     <div class="sync-box" role="dialog" aria-modal="true" aria-label="同步俾同事">
       <button class="icon-btn sync-close" id="syncClose" type="button" aria-label="關閉">✕</button>
       <p class="sync-kicker">SENT TO STAFF</p>
       <h3>已同步俾同事 <span class="sync-tick" aria-hidden="true">✓</span></h3>
-      <p class="sync-lead">同事用手機掃描下面個 QR code，或者開條連結，就可以睇到你張清單（只讀，唔可以改）。</p>
-      <div class="sync-qr" id="syncQr"></div>
-      <div class="sync-link">
-        <input class="sync-link-input" id="syncLink" type="text" readonly />
-        <button class="btn btn-primary" id="syncLinkCopy" type="button">複製連結</button>
-      </div>
-      <p class="sync-id">清單編號 · <b id="syncId">—</b></p>
-      <p class="sync-note">唔使等，直接俾職員睇你部手機都可以。</p>
+      <p class="sync-lead">俾職員睇下面呢個清單編號就得，佢輸入編號即可開到你張清單（只讀，唔可以改）。</p>
+      <p class="sync-id-label">清單編號</p>
+      <p class="sync-id-big" id="syncId">—</p>
+      <p class="sync-note">唔使等，直接讀個編號俾職員聽都可以。</p>
     </div>
   </div>
 
@@ -374,7 +370,7 @@
     </div>
   </div>
 
-  <!-- 最後確認 · 免責提示（撳「我明白」先出 QR code） --------------- -->
+  <!-- 最後確認 · 免責提示（撳「我明白」先顯示清單編號） --------------- -->
   <div class="overlay step-overlay" id="noticeModal" aria-hidden="true">
     <div class="step-box" role="alertdialog" aria-modal="true" aria-labelledby="noticeTitle" aria-describedby="noticeMsg">
       <span class="step-tag">重要提示</span>
@@ -391,7 +387,6 @@
 
   <script src="poses.js"></script>
   <script src="stars.js"></script>
-  <script src="vendor/qrcode.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
