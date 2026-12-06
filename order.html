@@ -87,7 +87,9 @@
     .group-head.phone .dot { background: linear-gradient(160deg, var(--gold-soft), var(--gold)); }
     .group-head.polaroid .dot { background: linear-gradient(160deg, #e88ea0, var(--wine)); }
     .group-head.other .dot { background: linear-gradient(160deg, #9a94a6, #5c5765); }
-    .group-head h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 600; }
+    .group-head h2 { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 600; line-height: 1.15; }
+    /* 中日兩行標籤：細字日文 */
+    small.jp { display: block; margin-top: 2px; font-family: var(--font-body); font-weight: 500; letter-spacing: 0.14em; }
     .group-head .count { margin-left: auto; font-size: 11.5px; color: var(--muted); letter-spacing: 0.1em; }
     .group-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 14px; }
     .item {
@@ -112,12 +114,14 @@
     }
     .item .shot {
       position: absolute; top: 10px; right: 10px; z-index: 2;
-      padding: 6px 12px; border-radius: 999px;
-      font-weight: 700; font-size: 13px; line-height: 1.1; letter-spacing: 0.04em;
-      white-space: nowrap; border: 1px solid;
+      display: flex; flex-direction: column; align-items: center;
+      padding: 6px 12px; border-radius: 12px;
+      font-weight: 700; font-size: 13px; line-height: 1.15; letter-spacing: 0.04em;
+      white-space: nowrap; text-align: center; border: 1px solid;
       background: rgba(8, 8, 10, 0.72);
       -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
     }
+    .item .shot .jp { margin-top: 1px; font-size: 9.5px; letter-spacing: 0.06em; opacity: 0.92; }
     .item .shot.phone { color: var(--gold-soft); border-color: rgba(216, 178, 108, 0.75); }
     .item .shot.polaroid { color: #f2a5b7; border-color: rgba(194, 46, 79, 0.85); }
     .item .shot.other { color: var(--muted); border-color: var(--line-strong); }
@@ -148,10 +152,55 @@
     }
     .foot .refresh:hover { border-color: var(--gold); color: var(--gold-soft); }
     .foot small { display: block; margin-top: 12px; color: var(--muted); font-size: 11px; }
+
+    .is-hidden { display: none !important; }
+    /* 職員 PIN 鎖 -------------------------------------------- */
+    .lock { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+    .lock-box {
+      width: min(360px, 100%); text-align: center;
+      padding: 34px 26px; border-radius: var(--radius);
+      border: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow);
+    }
+    .lock-box img { width: 56px; height: 56px; margin: 0 auto 16px; border-radius: 14px; }
+    .lock-kicker { margin: 0 0 8px; font-size: 10.5px; letter-spacing: 0.4em; color: var(--gold-soft); }
+    .lock-box h1 { margin: 0 0 8px; font-family: var(--font-display); font-size: 24px; font-weight: 600; }
+    .lock-lead { margin: 0 0 22px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+    .lock-box form { display: flex; flex-direction: column; gap: 10px; }
+    .lock-box input {
+      padding: 13px 14px; border-radius: 12px; border: 1px solid var(--line-strong);
+      background: rgba(255, 255, 255, 0.03); color: var(--text);
+      font-family: inherit; font-size: 20px; font-weight: 700;
+      letter-spacing: 0.5em; text-indent: 0.5em; text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .lock-box input:focus { outline: none; border-color: var(--gold); }
+    .lock-box button {
+      padding: 13px; border-radius: 12px; border: 1px solid transparent;
+      background: linear-gradient(150deg, var(--gold-soft), var(--gold) 60%, #b98f47);
+      color: #1a090e; font-family: inherit; font-size: 15px; font-weight: 700;
+    }
+    .lock-box button:hover { filter: brightness(1.06); }
+    .lock-err { margin: 14px 0 0; min-height: 16px; font-size: 12px; color: #f2a5b7; }
   </style>
 </head>
 <body>
-  <div class="wrap">
+  <!-- PIN 鎖：同事要先輸入 PIN 先睇到清單 ------------------- -->
+  <div class="lock" id="lock">
+    <div class="lock-box">
+      <img src="logo.png" alt="JAVSTARMEET" />
+      <p class="lock-kicker">STAFF ONLY</p>
+      <h1>請輸入職員 PIN</h1>
+      <p class="lock-lead">此頁只供同事核對客人清單，請輸入 PIN 解鎖。</p>
+      <form id="lockForm" autocomplete="off">
+        <input id="pinInput" type="password" inputmode="numeric" maxlength="4"
+               placeholder="••••" aria-label="職員 PIN" />
+        <button type="submit">解鎖</button>
+      </form>
+      <p class="lock-err" id="lockErr" role="alert"></p>
+    </div>
+  </div>
+
+  <div class="wrap is-hidden" id="app">
     <div class="bar">
       <img src="logo.png" alt="JAVSTARMEET" />
       <span class="brand">
@@ -188,9 +237,18 @@
       var foot = document.getElementById("foot");
       var lookup = document.getElementById("lookup");
       var idInput = document.getElementById("idInput");
-      var SHOT_LABEL = { phone: "手機", polaroid: "拍立得", "": "未定" };
       var GROUP_ORDER = ["phone", "polaroid", ""];
-      var GROUP_TITLE = { phone: "手機", polaroid: "拍立得", "": "未定影法" };
+      /* 影法以中／日兩行顯示：上中文、下日文 */
+      var SHOT_CN = { phone: "手機", polaroid: "拍立得", "": "未定" };
+      var SHOT_JP = { phone: "スマホ", polaroid: "チェキ", "": "" };
+      var GROUP_CN = { phone: "手機", polaroid: "拍立得", "": "未定影法" };
+      var GROUP_JP = { phone: "スマホ", polaroid: "チェキ", "": "" };
+      /* 兩行標籤：中文 + 細字日文（日文同中文一樣就唔重複顯示） */
+      function twoLine(cn, jp) {
+        return esc(cn) + (jp ? '<small class="jp">' + esc(jp) + "</small>" : "");
+      }
+      function shotText(key) { return twoLine(SHOT_CN[key] || "未定", SHOT_JP[key]); }
+      function groupText(g) { return twoLine(GROUP_CN[g] || "未定影法", GROUP_JP[g]); }
 
       function esc(s) {
         return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -222,7 +280,7 @@
           : "";
         var badgeHtml = badge ? '<span class="num">' + esc(badge) + "</span>" : "";
         var shotKey = (it.shot === "phone" || it.shot === "polaroid") ? it.shot : "";
-        var shotHtml = '<span class="shot ' + (shotKey || "other") + '">' + esc(SHOT_LABEL[shotKey] || "未定") + "</span>";
+        var shotHtml = '<span class="shot ' + (shotKey || "other") + '">' + shotText(shotKey) + "</span>";
         return '<figure class="item' + (kind === "custom" ? " is-custom" : "") + '">' +
           badgeHtml + shotHtml + media + cap +
         "</figure>";
@@ -239,7 +297,7 @@
         var html = '<div class="head">' +
           '<p class="kicker">PHOTO POSE LIST</p>' +
           '<h1>合照動作清單 · 共 <em>' + items.length + '</em> 張</h1>' +
-          '<p>請按下面嘅分組逐張安排（手機先，再拍立得）。</p>' +
+          '<p>請按下面嘅分組逐張安排（手機先，再拍立得）。<small class="jp lead-jp">スマホ → チェキ の順でお願いします</small></p>' +
           '<div class="meta">' +
             '<span>清單編號 <b>' + esc(order.id || "—") + "</b></span>" +
             (order.ts ? '<span>確認時間 <b>' + esc(new Date(order.ts).toLocaleString("zh-HK", { hour12: false })) + "</b></span>" : "") +
@@ -252,7 +310,7 @@
           html += '<section class="group">' +
             '<div class="group-head ' + (g || "other") + '">' +
               '<span class="dot"></span>' +
-              "<h2>" + GROUP_TITLE[g] + "</h2>" +
+              "<h2>" + groupText(g) + "</h2>" +
               '<span class="count">' + arr.length + " 張</span>" +
             "</div>" +
             '<div class="group-grid">' + arr.map(itemHtml).join("") + "</div>" +
@@ -299,7 +357,43 @@
         load(idInput ? idInput.value : "");
         if (idInput) idInput.blur();
       });
-      load();
+
+      /* ---- 職員 PIN 鎖：防止客人誤入 ---- */
+      var PIN = "1809";
+      var lock = document.getElementById("lock");
+      var app = document.getElementById("app");
+      var lockForm = document.getElementById("lockForm");
+      var pinInput = document.getElementById("pinInput");
+      var lockErr = document.getElementById("lockErr");
+
+      function unlock() {
+        lock.classList.add("is-hidden");
+        app.classList.remove("is-hidden");
+        load();
+        if (idInput) idInput.focus();
+      }
+
+      /* 同一 session 入過 PIN 就唔使再入 */
+      var restored = false;
+      try { restored = sessionStorage.getItem("jvm_staff_ok") === "1"; } catch (e) {}
+      if (restored) {
+        unlock();
+      } else if (pinInput) {
+        pinInput.focus();
+      }
+
+      if (lockForm) lockForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        if (pinInput.value.trim() === PIN) {
+          try { sessionStorage.setItem("jvm_staff_ok", "1"); } catch (err) {}
+          lockErr.textContent = "";
+          unlock();
+        } else {
+          lockErr.textContent = "PIN 唔啱，請再試一次。";
+          pinInput.value = "";
+          pinInput.focus();
+        }
+      });
     })();
   </script>
 </body>
