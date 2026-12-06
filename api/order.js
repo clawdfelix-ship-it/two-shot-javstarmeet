@@ -1,6 +1,7 @@
 /* ============================================================
    /api/order
    POST { items: [ { label, shot, thumb, kind } ] }
+        thumb 可為相對路徑（POSE 縮圖）或 data URL（自訂動作上傳相）
         → { ok, id, url }   產生 4 位數字編號，長期保存
    GET  ?id=1234 → { ok, order: { id, items, ts } }
    儲存：Upstash Redis HASH  key = jvm:orders，field = id，value = JSON
@@ -48,10 +49,25 @@ function cleanStr(v, max) {
   return String(v == null ? "" : v).trim().slice(0, max);
 }
 
+var MAX_THUMB = 900 * 1024;              // 單張自訂相（base64 data URL）上限
+var MAX_THUMB_TOTAL = 3 * 1024 * 1024;   // 一個清單所有相合共上限
+
+// thumb 可以係相對路徑（POSE 縮圖）或者 data URL（自訂動作上傳相）
+function cleanThumb(v) {
+  var s = String(v == null ? "" : v);
+  if (s.indexOf("data:image/") === 0) {
+    if (!/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s)) return "";
+    return s.length <= MAX_THUMB ? s : "";
+  }
+  s = s.trim().slice(0, 160);
+  return /^[A-Za-z0-9._/-]+$/.test(s) ? s : "";
+}
+
 // 只保留顯示需要嘅欄位，避免古怪／過大嘅 payload
 function cleanItems(items) {
   if (!Array.isArray(items)) return [];
   var out = [];
+  var thumbTotal = 0;
   for (var i = 0; i < items.length && out.length < MAX_ITEMS; i++) {
     var it = items[i] || {};
     var kind = cleanStr(it.kind, 12);
@@ -60,8 +76,10 @@ function cleanItems(items) {
     if (!SHOTS[shot]) shot = "";
     var label = cleanStr(it.label, 80);
     if (!label) continue;
-    var thumb = cleanStr(it.thumb, 160);
-    if (!/^[A-Za-z0-9._/-]+$/.test(thumb)) thumb = "";   // 只接受相對路徑
+    var thumb = cleanThumb(it.thumb);
+    // 合共太大就放棄相片（保留文字），避免成個請求失敗
+    if (thumb && thumbTotal + thumb.length > MAX_THUMB_TOTAL) thumb = "";
+    thumbTotal += thumb.length;
     out.push({ label: label, shot: shot, thumb: thumb, kind: kind });
   }
   return out;

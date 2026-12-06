@@ -295,7 +295,7 @@
         var kind = it.kind || "pose";
         var badge = kind === "custom" ? "自訂動作" : (it.label || "");
         var media;
-        if (it.thumb && (kind === "pose" || kind === "star")) {
+        if (it.thumb && (kind === "pose" || kind === "star" || kind === "custom")) {
           var src = esc(it.thumb);
           media = '<img src="' + src + '" loading="lazy" decoding="async" alt="' + esc(it.label) + '" onerror="this.replaceWith(Object.assign(document.createElement(\'span\'),{className:\'art\',textContent:\'?\'}))">';
         } else {

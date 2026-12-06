@@ -1186,7 +1186,14 @@
   var LAST_ORDER_KEY = "javstar_last_order_v1";
   var lastOrder = { url: "", id: "", sig: "" };
 
-  function orderSig(items) { try { return JSON.stringify(items); } catch (e) { return ""; } }
+  function orderSig(items) {
+    /* 簽名只用輕量指紋（唔存整張圖），避免 localStorage 爆滿 */
+    try {
+      return JSON.stringify(items.map(function (o) {
+        return [o.kind, o.label, o.shot, o.thumb ? (o.thumb.length + ":" + o.thumb.slice(0, 24)) : ""];
+      }));
+    } catch (e) { return ""; }
+  }
   function loadLastOrder() {
     try {
       var s = JSON.parse(localStorage.getItem(LAST_ORDER_KEY) || "null");
@@ -1206,6 +1213,8 @@
         o.kind = "any";
       } else if (isCustom(it.n)) {
         o.kind = "custom";
+        var c = customByKey(it.k);
+        if (c && c.img) o.thumb = c.img;   // 自訂動作嘅相一齊同步俾同事
       } else {
         o.kind = isStar(it.n) ? "star" : "pose";
         var p = pose(it.n);
