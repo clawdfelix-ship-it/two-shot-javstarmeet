@@ -57,6 +57,8 @@
     alActiveNote: $("alActiveNote"), stSel: $("stSel"), stNew: $("stNew"),
     stRename: $("stRename"), stDel: $("stDel"),
     alStarGrid: $("alStarGrid"), alStarNum: $("alStarNum"), alStarAll: $("alStarAll"), alStarNone: $("alStarNone"),
+    alP3Grid: $("alP3Grid"), alP3Num: $("alP3Num"), alP3All: $("alP3All"), alP3None: $("alP3None"),
+    alP3StarGrid: $("alP3StarGrid"), alP3StarNum: $("alP3StarNum"), alP3StarAll: $("alP3StarAll"), alP3StarNone: $("alP3StarNone"),
     evMode: $("evMode"), evNameA: $("evNameA"), evNameB: $("evNameB"),
     evSave: $("evSave"), evClear: $("evClear"), evNote: $("evNote"),
     wpNote: $("wpNote"), anyCard: null, customAddCard: null,
@@ -135,6 +137,18 @@
   function isStarAllowed(i) { return starAllowedSet === null || starAllowedSet.indexOf(i) !== -1; }
   function visStars() {
     return STARS.filter(function (p) { return isStarAllowed(p.n); });
+  }
+  /* 三人合照動作開放清單（女優組合一齊審批）：null = 全部開放 */
+  var allowed3Set = null;
+  function isP3Allowed(i) { return allowed3Set === null || allowed3Set.indexOf(i) !== -1; }
+  function visP3() {
+    return POSES_3P.filter(function (p) { return isP3Allowed(p.n); });
+  }
+  /* 三人星星 POSE 開放清單：null = 全部開放 */
+  var star3AllowedSet = null;
+  function isP3StarAllowed(i) { return star3AllowedSet === null || star3AllowedSet.indexOf(i) !== -1; }
+  function visP3Stars() {
+    return STAR_3P.filter(function (p) { return isP3StarAllowed(p.n); });
   }
 
   /* ---- 活動女優設定（Admin 設定「單女優 / 雙女優」＋女優名）---- */
@@ -724,7 +738,7 @@
     if (!el.p3Grid) return;
     el.p3Grid.innerHTML = "";
     var frag = document.createDocumentFragment();
-    POSES_3P.forEach(function (p) {
+    visP3().forEach(function (p) {
       var n = P3_BASE + p.n;
       var card = document.createElement("div");
       card.className = "card card-p3";
@@ -755,8 +769,8 @@
       frag.appendChild(card);
     });
     el.p3Grid.appendChild(frag);
-    if (el.p3Count) el.p3Count.textContent = P3_TOTAL;
-    POSES_3P.forEach(function (p) { if (isPicked(P3_BASE + p.n)) paintCard(P3_BASE + p.n); });
+    if (el.p3Count) el.p3Count.textContent = visP3().length;
+    visP3().forEach(function (p) { if (isPicked(P3_BASE + p.n)) paintCard(P3_BASE + p.n); });
   }
 
   /* ---- 三人合照 · 星星格（同星星 POSE 一樣要解鎖） ---- */
@@ -764,7 +778,7 @@
     if (!el.p3StarGrid) return;
     el.p3StarGrid.innerHTML = "";
     var frag = document.createDocumentFragment();
-    STAR_3P.forEach(function (p) {
+    visP3Stars().forEach(function (p) {
       var n = P3_STAR_BASE + p.n;
       var card = document.createElement("div");
       card.className = "card card-star";
@@ -2084,6 +2098,8 @@
   var activeStar = null;     // { id, name } 或 null（未啟用＝全部開放）
   var alSet = null;          // 正在編輯嘅組合（null = 未設定＝全部開放）
   var alStarSet = null;      // 正在編輯嘅星星組合（null = 未設定＝全部開放）
+  var alSet3 = null;         // 正在編輯嘅三人動作組合（null = 未設定＝全部開放）
+  var alStarSet3 = null;     // 正在編輯嘅三人星星組合（null = 未設定＝全部開放）
   var alBusy = false;
 
   function starById(id) {
@@ -2144,7 +2160,7 @@
     var s = starById(curStarId);
     el.rvLink.value = s && s.link ? s.link : "";
   }
-  function paintAlAll() { renderAlGrid(); renderAlStarGrid(); paintAlNum(); paintStarSel(); paintRstar(); paintAlActive(); }
+  function paintAlAll() { renderAlGrid(); renderAlStarGrid(); renderAlP3Grid(); renderAlP3StarGrid(); paintAlNum(); paintStarSel(); paintRstar(); paintAlActive(); }
 
   function renderAlGrid() {
     if (!el.alGrid) return;
@@ -2231,6 +2247,104 @@
     paintAlStarNum();
   }
 
+  /* ---- 後台：三人合照動作開放清單 ---- */
+  function isAlP3Open(n) { return alSet3 === null || alSet3.indexOf(n) !== -1; }
+  function alP3List() {
+    return POSES_3P.filter(function (p) { return isAlP3Open(p.n); })
+      .map(function (p) { return p.n; });
+  }
+  function paintAlP3Num() {
+    if (!el.alP3Num) return;
+    var s = starById(curStarId);
+    if (!s) { el.alP3Num.textContent = "未有女優，請先新增"; return; }
+    el.alP3Num.textContent = "三人動作：" + alP3List().length + " / " + P3_TOTAL + " 個" +
+      (alSet3 === null ? "（未設定＝全部開放）" : "");
+  }
+  function renderAlP3Grid() {
+    if (!el.alP3Grid) return;
+    el.alP3Grid.innerHTML = "";
+    var frag = document.createDocumentFragment();
+    POSES_3P.forEach(function (p) {
+      var on = isAlP3Open(p.n);
+      var c = document.createElement("button");
+      c.type = "button";
+      c.className = "al-card" + (on ? " is-on" : "");
+      c.dataset.p3 = p.n;
+      c.setAttribute("aria-pressed", on ? "true" : "false");
+      c.setAttribute("aria-label", "三人 POSE " + pad(p.n));
+      c.innerHTML =
+        '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="三人 POSE ' + pad(p.n) + '">' +
+        '<span class="al-check">\u2713</span>' +
+        '<span class="al-tag">3P' + pad(p.n) + "</span>";
+      c.addEventListener("click", function () { alP3Toggle(parseInt(this.dataset.p3, 10)); });
+      frag.appendChild(c);
+    });
+    el.alP3Grid.appendChild(frag);
+    paintAlP3Num();
+  }
+  function alP3Toggle(n) {
+    var cur = alP3List();
+    var i = cur.indexOf(n);
+    if (i === -1) cur.push(n); else cur.splice(i, 1);
+    cur.sort(function (a, b) { return a - b; });
+    alSet3 = cur;
+    var c = el.alP3Grid.querySelector('.al-card[data-p3="' + n + '"]');
+    if (c) {
+      c.classList.toggle("is-on", isAlP3Open(n));
+      c.setAttribute("aria-pressed", isAlP3Open(n) ? "true" : "false");
+    }
+    paintAlP3Num();
+  }
+
+  /* ---- 後台：三人星星 POSE 開放清單 ---- */
+  function isAlP3StarOpen(i) { return alStarSet3 === null || alStarSet3.indexOf(i) !== -1; }
+  function alP3StarList() {
+    return STAR_3P.filter(function (p) { return isAlP3StarOpen(p.n); })
+      .map(function (p) { return p.n; });
+  }
+  function paintAlP3StarNum() {
+    if (!el.alP3StarNum) return;
+    var s = starById(curStarId);
+    if (!s) { el.alP3StarNum.textContent = "未有女優，請先新增"; return; }
+    el.alP3StarNum.textContent = "三人星星：" + alP3StarList().length + " / " + STAR_3P_TOTAL + " 個" +
+      (alStarSet3 === null ? "（未設定＝全部開放）" : "");
+  }
+  function renderAlP3StarGrid() {
+    if (!el.alP3StarGrid) return;
+    el.alP3StarGrid.innerHTML = "";
+    var frag = document.createDocumentFragment();
+    STAR_3P.forEach(function (p) {
+      var on = isAlP3StarOpen(p.n);
+      var c = document.createElement("button");
+      c.type = "button";
+      c.className = "al-card" + (on ? " is-on" : "");
+      c.dataset.p3s = p.n;
+      c.setAttribute("aria-pressed", on ? "true" : "false");
+      c.setAttribute("aria-label", "三人星星 POSE " + pad(p.n));
+      c.innerHTML =
+        '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="三人星星 POSE ' + pad(p.n) + '">' +
+        '<span class="al-check">\u2713</span>' +
+        '<span class="al-tag">3\u2605' + pad(p.n) + "</span>";
+      c.addEventListener("click", function () { alP3StarToggle(parseInt(this.dataset.p3s, 10)); });
+      frag.appendChild(c);
+    });
+    el.alP3StarGrid.appendChild(frag);
+    paintAlP3StarNum();
+  }
+  function alP3StarToggle(i) {
+    var cur = alP3StarList();
+    var idx = cur.indexOf(i);
+    if (idx === -1) cur.push(i); else cur.splice(idx, 1);
+    cur.sort(function (a, b) { return a - b; });
+    alStarSet3 = cur;
+    var c = el.alP3StarGrid.querySelector('.al-card[data-p3s="' + i + '"]');
+    if (c) {
+      c.classList.toggle("is-on", isAlP3StarOpen(i));
+      c.setAttribute("aria-pressed", isAlP3StarOpen(i) ? "true" : "false");
+    }
+    paintAlP3StarNum();
+  }
+
   function loadAllowAdmin() {
     fetch(API_ALLOWED + "?link=1", { headers: adminHeaders() })
       .then(function (r) { return r.json().then(function (d) { return { status: r.status, d: d }; }); })
@@ -2244,6 +2358,8 @@
           var s = starById(curStarId);
           alSet = s && Array.isArray(s.allowed) ? s.allowed.slice() : null;
           alStarSet = s && Array.isArray(s.allowedStar) ? s.allowedStar.slice() : null;
+          alSet3 = s && Array.isArray(s.allowed3) ? s.allowed3.slice() : null;
+          alStarSet3 = s && Array.isArray(s.allowedStar3) ? s.allowedStar3.slice() : null;
           paintAlAll();
           paintEventForm(o.d.event);
         } else if (o.status === 401) {
@@ -2344,7 +2460,9 @@
     var s = starById(curStarId);
     alSet = s && Array.isArray(s.allowed) ? s.allowed.slice() : null;
     alStarSet = s && Array.isArray(s.allowedStar) ? s.allowedStar.slice() : null;
-    renderAlGrid(); renderAlStarGrid(); paintAlNum(); paintRstar(); paintAlActive();
+    alSet3 = s && Array.isArray(s.allowed3) ? s.allowed3.slice() : null;
+    alStarSet3 = s && Array.isArray(s.allowedStar3) ? s.allowedStar3.slice() : null;
+    renderAlGrid(); renderAlStarGrid(); renderAlP3Grid(); renderAlP3StarGrid(); paintAlNum(); paintRstar(); paintAlActive();
   });
 
   if (el.stNew) el.stNew.addEventListener("click", function () {
@@ -2360,6 +2478,8 @@
           var s = starById(curStarId);
           alSet = s && Array.isArray(s.allowed) ? s.allowed.slice() : null;
           alStarSet = s && Array.isArray(s.allowedStar) ? s.allowedStar.slice() : null;
+          alSet3 = s && Array.isArray(s.allowed3) ? s.allowed3.slice() : null;
+          alStarSet3 = s && Array.isArray(s.allowedStar3) ? s.allowedStar3.slice() : null;
           paintAlAll();
           toast("已新增女優：" + name + " \u2713 記得複製連結俾佢", "gold");
         } else alErr(o);
@@ -2391,7 +2511,7 @@
         if (o.d && o.d.ok) {
           adoptStars(o);
           curStarId = "";
-          if (activeStar && activeStar.id === s.id) applyAllowed(null, null);
+          if (activeStar && activeStar.id === s.id) applyAllowed(null, null, null, null);
           paintAlAll();
           toast("已刪除「" + s.name + "」", "gold");
         } else alErr(o);
@@ -2405,14 +2525,18 @@
     var list = alList();
     if (!list.length) { toast("至少要開放 1 個動作", "warn"); return; }
     var slist = alStarList();
+    var list3 = alP3List();
+    var slist3 = alP3StarList();
     alRun(function () {
-      return apiAl({ id: s.id, allowed: list, allowedStar: slist }).then(function (o) {
+      return apiAl({ id: s.id, allowed: list, allowedStar: slist, allowed3: list3, allowedStar3: slist3 }).then(function (o) {
         if (o.d && o.d.ok) {
           adoptStars(o);
           alSet = list.slice();
           alStarSet = slist.slice();
+          alSet3 = list3.slice();
+          alStarSet3 = slist3.slice();
           paintAlAll();
-          if (activeStar && activeStar.id === s.id) applyAllowed(alSet, alStarSet);
+          if (activeStar && activeStar.id === s.id) applyAllowed(alSet, alStarSet, alSet3, alStarSet3);
           toast("已儲存「" + s.name + "」嘅組合 \u2713", "gold");
         } else alErr(o);
       });
@@ -2427,7 +2551,7 @@
       return apiAl(isCur ? { action: "deactivate" } : { action: "activate", id: s.id }).then(function (o) {
         if (o.d && o.d.ok) {
           adoptStars(o);
-          applyAllowed(o.d.allowed, o.d.allowedStar);
+          applyAllowed(o.d.allowed, o.d.allowedStar, o.d.allowed3, o.d.allowedStar3);
           paintAlAll();
           toast(isCur ? "已停用（客人見到全部動作）" : ("已啟用「" + s.name + "」\u2713 客人嗰邊已更新"), "gold");
         } else alErr(o);
@@ -2439,6 +2563,10 @@
   if (el.alNone) el.alNone.addEventListener("click", function () { alSet = []; renderAlGrid(); });
   if (el.alStarAll) el.alStarAll.addEventListener("click", function () { alStarSet = null; renderAlStarGrid(); });
   if (el.alStarNone) el.alStarNone.addEventListener("click", function () { alStarSet = []; renderAlStarGrid(); });
+  if (el.alP3All) el.alP3All.addEventListener("click", function () { alSet3 = null; renderAlP3Grid(); });
+  if (el.alP3None) el.alP3None.addEventListener("click", function () { alSet3 = []; renderAlP3Grid(); });
+  if (el.alP3StarAll) el.alP3StarAll.addEventListener("click", function () { alStarSet3 = null; renderAlP3StarGrid(); });
+  if (el.alP3StarNone) el.alP3StarNone.addEventListener("click", function () { alStarSet3 = []; renderAlP3StarGrid(); });
 
   if (el.rvLinkCopy) el.rvLinkCopy.addEventListener("click", function () {
     var v = el.rvLink ? el.rvLink.value : "";
@@ -2484,14 +2612,17 @@
     buildP3StarGrid();
   }
 
-  function applyAllowed(list, starList) {
+  function applyAllowed(list, starList, list3, starList3) {
     allowedSet = Array.isArray(list) ? list.slice() : null;
     starAllowedSet = Array.isArray(starList) ? starList.slice() : null;
+    allowed3Set = Array.isArray(list3) ? list3.slice() : null;
+    star3AllowedSet = Array.isArray(starList3) ? starList3.slice() : null;
 
     /* 已揀但已經唔再開放嘅動作，要移出 Wishlist（自訂／女優隨意唔受影響） */
     var keep = state.picked.filter(function (it) {
       if (isCustom(it.n) || isAny(it.n)) return true;
-      if (isP3Star(it.n) || isP3(it.n)) return true;   // 三人動作暫時全部開放
+      if (isP3Star(it.n)) return isP3StarAllowed(p3StarIdx(it.n));
+      if (isP3(it.n)) return isP3Allowed(p3Idx(it.n));
       if (isStar(it.n)) return isStarAllowed(starIdx(it.n));
       return isAllowed(it.n);
     });
@@ -2526,7 +2657,7 @@
   function loadAllowed() {
     fetch(API_ALLOWED)
       .then(function (r) { return r.json(); })
-      .then(function (d) { if (d && d.ok) { applyAllowed(d.allowed, d.allowedStar); applyEvent(d.event); } })
+      .then(function (d) { if (d && d.ok) { applyAllowed(d.allowed, d.allowedStar, d.allowed3, d.allowedStar3); applyEvent(d.event); } })
       .catch(function () {});
   }
 

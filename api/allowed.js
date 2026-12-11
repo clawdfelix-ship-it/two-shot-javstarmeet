@@ -3,17 +3,17 @@
    女優動作組合 + 當前啟用
    ------------------------------------------------------------
    資料：
-     jvm:stars   { "<id>": { id, name, token, allowed:[n..]|null, allowedStar:[n..]|null, ts, by } }
+     jvm:stars   { "<id>": { id, name, token, allowed:[n..]|null, allowedStar:[n..]|null, allowed3:[n..]|null, allowedStar3:[n..]|null, ts, by } }
      jvm:active  "<id>"（當前啟用嘅女優；冇 / 唔存在＝全部開放）
      jvm:event   { mode:"single"|"double", stars:["名A","名B"], ts, by }（活動女優設定；冇＝客人唔使揀女優）
 
    GET
-     公開（客人）：{ ok, allowed, allowedStar, event }   ← 當前啟用女優嘅組合 + 活動女優設定
+     公開（客人）：{ ok, allowed, allowedStar, allowed3, allowedStar3, event }   ← 當前啟用女優嘅組合 + 活動女優設定
      女優（?t=）  ：{ ok, canEdit, me }            ← 自己嗰組
-     後台（admin） ：{ ok, canEdit, active, event, stars:[{id,name,allowed,allowedStar,count,active,link}] }
+     後台（admin） ：{ ok, canEdit, active, event, stars:[{id,name,allowed,allowedStar,allowed3,allowedStar3,count,active,link}] }
 
    POST
-     女優本人：{ allowed:[n..], allowedStar:[n..] }  → 寫入自己嗰組
+     女優本人：{ allowed:[n..], allowedStar:[n..], allowed3:[n..], allowedStar3:[n..] }  → 寫入自己嗰組
      後台：
        { action:"create", name }              → 新增女優
        { action:"rename", id, name }
@@ -22,7 +22,8 @@
        { action:"deactivate" }                → 停用（回復全部開放）
        { action:"setEvent", mode, stars }     → 設定活動女優（單／雙女優 + 女優名）
        { action:"clearEvent" }                → 清除活動女優設定
-       { id, allowed:[n..], allowedStar:[n..] } → 設定某女優組合
+       { id, allowed:[n..], allowedStar:[n..], allowed3:[n..], allowedStar3:[n..] } → 設定某女優組合
+     （allowed3／allowedStar3 = 三人合照動作；編號同動作自身 1..）
    ============================================================ */
 var crypto = require("crypto");
 
@@ -153,6 +154,8 @@ function starOut(s, base, activeId) {
     name: s.name,
     allowed: list,
     allowedStar: Array.isArray(s.allowedStar) ? s.allowedStar : null,
+    allowed3: Array.isArray(s.allowed3) ? s.allowed3 : null,
+    allowedStar3: Array.isArray(s.allowedStar3) ? s.allowedStar3 : null,
     count: list ? list.length : null,
     active: s.id === activeId,
     link: base ? base + "/review.html?t=" + encodeURIComponent(s.token) : "",
@@ -188,6 +191,8 @@ module.exports = async function handler(req, res) {
         ok: true,
         allowed: cur ? (Array.isArray(cur.allowed) ? cur.allowed : null) : null,
         allowedStar: cur ? (Array.isArray(cur.allowedStar) ? cur.allowedStar : null) : null,
+        allowed3: cur ? (Array.isArray(cur.allowed3) ? cur.allowed3 : null) : null,
+        allowedStar3: cur ? (Array.isArray(cur.allowedStar3) ? cur.allowedStar3 : null) : null,
         ts: cur ? (cur.ts || 0) : 0,
         canEdit: !!(admin || self),
         active: cur ? { id: cur.id, name: cur.name } : null,
@@ -202,6 +207,8 @@ module.exports = async function handler(req, res) {
           name: self.name,
           allowed: Array.isArray(self.allowed) ? self.allowed : null,
           allowedStar: Array.isArray(self.allowedStar) ? self.allowedStar : null,
+          allowed3: Array.isArray(self.allowed3) ? self.allowed3 : null,
+          allowedStar3: Array.isArray(self.allowedStar3) ? self.allowedStar3 : null,
           count: Array.isArray(self.allowed) ? self.allowed.length : null,
           ts: self.ts || 0,
         };
@@ -222,6 +229,12 @@ module.exports = async function handler(req, res) {
         if (Array.isArray(body.allowedStar)) {
           stars[self.id].allowedStar = cleanStarList(body.allowedStar);
         }
+        if (Array.isArray(body.allowed3)) {
+          stars[self.id].allowed3 = cleanStarList(body.allowed3);
+        }
+        if (Array.isArray(body.allowedStar3)) {
+          stars[self.id].allowedStar3 = cleanStarList(body.allowedStar3);
+        }
         stars[self.id].ts = Date.now();
         stars[self.id].by = "review";
         await saveStars(stars);
@@ -232,6 +245,8 @@ module.exports = async function handler(req, res) {
             name: self.name,
             allowed: myList,
             allowedStar: Array.isArray(stars[self.id].allowedStar) ? stars[self.id].allowedStar : null,
+            allowed3: Array.isArray(stars[self.id].allowed3) ? stars[self.id].allowed3 : null,
+            allowedStar3: Array.isArray(stars[self.id].allowedStar3) ? stars[self.id].allowedStar3 : null,
             count: myList.length,
             ts: stars[self.id].ts,
           },
@@ -297,6 +312,8 @@ module.exports = async function handler(req, res) {
           ok: true,
           allowed: Array.isArray(s2.allowed) ? s2.allowed : null,
           allowedStar: Array.isArray(s2.allowedStar) ? s2.allowedStar : null,
+          allowed3: Array.isArray(s2.allowed3) ? s2.allowed3 : null,
+          allowedStar3: Array.isArray(s2.allowedStar3) ? s2.allowedStar3 : null,
           active: { id: s2.id, name: s2.name },
           stars: allStars(stars, b, aid),
         });
@@ -304,7 +321,7 @@ module.exports = async function handler(req, res) {
 
       if (action === "deactivate") {
         await redis(["DEL", KEY_ACTIVE]);
-        return res.status(200).json({ ok: true, allowed: null, allowedStar: null, active: null, stars: allStars(stars, b, "") });
+        return res.status(200).json({ ok: true, allowed: null, allowedStar: null, allowed3: null, allowedStar3: null, active: null, stars: allStars(stars, b, "") });
       }
 
       if (action === "setEvent") {
@@ -321,7 +338,8 @@ module.exports = async function handler(req, res) {
         return res.status(200).json({ ok: true, event: null });
       }
 
-      if (Array.isArray(body.allowed) || Array.isArray(body.allowedStar)) {
+      if (Array.isArray(body.allowed) || Array.isArray(body.allowedStar) ||
+          Array.isArray(body.allowed3) || Array.isArray(body.allowedStar3)) {
         var tid = String(body.id || "");
         if (!tid || !stars[tid]) return res.status(404).json({ ok: false, error: "not_found" });
         if (Array.isArray(body.allowed)) {
@@ -331,6 +349,12 @@ module.exports = async function handler(req, res) {
         }
         if (Array.isArray(body.allowedStar)) {
           stars[tid].allowedStar = cleanStarList(body.allowedStar);
+        }
+        if (Array.isArray(body.allowed3)) {
+          stars[tid].allowed3 = cleanStarList(body.allowed3);
+        }
+        if (Array.isArray(body.allowedStar3)) {
+          stars[tid].allowedStar3 = cleanStarList(body.allowedStar3);
         }
         stars[tid].ts = Date.now();
         stars[tid].by = "admin";

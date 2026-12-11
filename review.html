@@ -152,6 +152,48 @@
       </div>
       <div class="rv-grid" id="rvStarGrid"></div>
     </section>
+
+    <section class="rv-starzone" id="rvP3Zone" hidden>
+      <div class="rv-subhead">
+        <p class="kicker">TRIO POSE</p>
+        <h2>3人ポーズ<span class="zh" lang="zh-HK">三人合照動作</span></h2>
+        <p>
+          <span class="ja" lang="ja">3人での撮影で出演してよいポーズを選んでください。チェックのないポーズは、お客様の選択ページに表示されません。</span>
+          <span class="zh" lang="zh-HK">剔選你「願意影」嘅三人合照動作。冇剔到嘅，客人喺揀相頁就唔會見到。</span>
+        </p>
+      </div>
+      <div class="rv-bar rv-bar-sub">
+        <span class="rv-count">
+          <span class="ja" lang="ja">公開 <b id="rvP3Num">0</b> / <span id="rvP3Total">0</span> ポーズ</span>
+          <span class="zh" lang="zh-HK">已開放 <b id="rvP3NumZh">0</b> / <span id="rvP3TotalZh">0</span> 個動作</span>
+        </span>
+        <button class="btn btn-ghost btn-mini" id="rvP3All" type="button">全選択<span class="zh" lang="zh-HK">全選</span></button>
+        <button class="btn btn-ghost btn-mini" id="rvP3None" type="button">全解除<span class="zh" lang="zh-HK">全清</span></button>
+        <button class="btn btn-ghost btn-mini" id="rvP3Invert" type="button">反転<span class="zh" lang="zh-HK">反選</span></button>
+      </div>
+      <div class="rv-grid" id="rvP3Grid"></div>
+    </section>
+
+    <section class="rv-starzone" id="rvP3StarZone" hidden>
+      <div class="rv-subhead">
+        <p class="kicker">TRIO STAR POSE</p>
+        <h2>3人スター（星）ポーズ<span class="zh" lang="zh-HK">三人星星 POSE</span></h2>
+        <p>
+          <span class="ja" lang="ja">3人の特別ポーズです。出演してよいものを選んでください。</span>
+          <span class="zh" lang="zh-HK">三人合照嘅特別動作。剔選你「願意影」嘅星星動作。</span>
+        </p>
+      </div>
+      <div class="rv-bar rv-bar-sub">
+        <span class="rv-count">
+          <span class="ja" lang="ja">公開 <b id="rvP3StarNum">0</b> / <span id="rvP3StarTotal">0</span> ポーズ</span>
+          <span class="zh" lang="zh-HK">已開放 <b id="rvP3StarNumZh">0</b> / <span id="rvP3StarTotalZh">0</span> 個星星動作</span>
+        </span>
+        <button class="btn btn-ghost btn-mini" id="rvP3StarAll" type="button">全選択<span class="zh" lang="zh-HK">全選</span></button>
+        <button class="btn btn-ghost btn-mini" id="rvP3StarNone" type="button">全解除<span class="zh" lang="zh-HK">全清</span></button>
+        <button class="btn btn-ghost btn-mini" id="rvP3StarInvert" type="button">反転<span class="zh" lang="zh-HK">反選</span></button>
+      </div>
+      <div class="rv-grid" id="rvP3StarGrid"></div>
+    </section>
   </main>
 
   <div class="rv-foot" id="rvFoot" hidden>
@@ -161,11 +203,14 @@
 
   <script src="poses.js"></script>
   <script src="stars.js"></script>
+  <script src="poses3p.js"></script>
   <script>
   (function () {
     "use strict";
     var POSES = window.POSES || [];
     var STARS = window.STAR_POSES || [];
+    var POSES3P = window.POSES_3P || [];
+    var STARS3P = window.STAR_POSES_3P || [];
     var API = "api/allowed";
 
     var $ = function (id) { return document.getElementById(id); };
@@ -176,6 +221,12 @@
     var starZoneEl = $("rvStarZone"), starGridEl = $("rvStarGrid"),
         starNumEl = $("rvStarNum"), starNumZhEl = $("rvStarNumZh"),
         starTotalEl = $("rvStarTotal"), starTotalZhEl = $("rvStarTotalZh");
+    var p3ZoneEl = $("rvP3Zone"), p3GridEl = $("rvP3Grid"),
+        p3NumEl = $("rvP3Num"), p3NumZhEl = $("rvP3NumZh"),
+        p3TotalEl = $("rvP3Total"), p3TotalZhEl = $("rvP3TotalZh");
+    var p3StarZoneEl = $("rvP3StarZone"), p3StarGridEl = $("rvP3StarGrid"),
+        p3StarNumEl = $("rvP3StarNum"), p3StarNumZhEl = $("rvP3StarNumZh"),
+        p3StarTotalEl = $("rvP3StarTotal"), p3StarTotalZhEl = $("rvP3StarTotalZh");
 
     var saveBtnHtml = saveBtnEl ? saveBtnEl.innerHTML : "保存";
 
@@ -189,6 +240,8 @@
 
     var chosen = {};       // n -> true
     var starChosen = {};   // star n (1..STAR_TOTAL) -> true
+    var p3Chosen = {};     // 三人動作 n (1..) -> true
+    var p3StarChosen = {}; // 三人星星 n (1..) -> true
     var canEdit = false;
 
     /* 日文為主 · 中文為副：同一行／同一區塊顯示雙語 */
@@ -336,6 +389,134 @@
       markDirty();
     }
 
+    /* ---- 三人合照 · 動作 ---- */
+    function countP3() { return Object.keys(p3Chosen).length; }
+
+    function paintP3() {
+      var c = countP3();
+      p3NumEl.textContent = c;
+      if (p3NumZhEl) p3NumZhEl.textContent = c;
+      var cards = p3GridEl.children;
+      for (var i = 0; i < cards.length; i++) {
+        var on = !!p3Chosen[cards[i].dataset.n];
+        cards[i].classList.toggle("is-on", on);
+        cards[i].classList.toggle("is-off", !on);
+        cards[i].setAttribute("aria-pressed", on ? "true" : "false");
+      }
+    }
+
+    function buildP3() {
+      if (!POSES3P.length) { if (p3ZoneEl) p3ZoneEl.hidden = true; return; }
+      var frag = document.createDocumentFragment();
+      POSES3P.forEach(function (p) {
+        var c = document.createElement("div");
+        c.className = "rv-card";
+        c.dataset.n = p.n;
+        c.setAttribute("role", "button");
+        c.setAttribute("tabindex", "0");
+        c.innerHTML =
+          '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="TRIO POSE ' + p.n + '">' +
+          '<span class="rv-box">\u2713</span>' +
+          '<span class="rv-tag">TRIO ' + String(p.n).padStart(3, "0") + "</span>";
+        c.addEventListener("click", function () { toggleP3(p.n); });
+        c.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleP3(p.n); }
+        });
+        frag.appendChild(c);
+      });
+      p3GridEl.appendChild(frag);
+      p3TotalEl.textContent = POSES3P.length;
+      if (p3TotalZhEl) p3TotalZhEl.textContent = POSES3P.length;
+    }
+
+    function toggleP3(n) {
+      if (!canEdit) return;
+      if (p3Chosen[n]) delete p3Chosen[n]; else p3Chosen[n] = true;
+      paintP3();
+      markDirty();
+    }
+
+    function setAllP3(on) {
+      if (!canEdit) return;
+      p3Chosen = {};
+      if (on) POSES3P.forEach(function (p) { p3Chosen[p.n] = true; });
+      paintP3();
+      markDirty();
+    }
+
+    function invertP3() {
+      if (!canEdit) return;
+      var next = {};
+      POSES3P.forEach(function (p) { if (!p3Chosen[p.n]) next[p.n] = true; });
+      p3Chosen = next;
+      paintP3();
+      markDirty();
+    }
+
+    /* ---- 三人合照 · 星星 ---- */
+    function countP3Star() { return Object.keys(p3StarChosen).length; }
+
+    function paintP3Star() {
+      var c = countP3Star();
+      p3StarNumEl.textContent = c;
+      if (p3StarNumZhEl) p3StarNumZhEl.textContent = c;
+      var cards = p3StarGridEl.children;
+      for (var i = 0; i < cards.length; i++) {
+        var on = !!p3StarChosen[cards[i].dataset.sn];
+        cards[i].classList.toggle("is-on", on);
+        cards[i].classList.toggle("is-off", !on);
+        cards[i].setAttribute("aria-pressed", on ? "true" : "false");
+      }
+    }
+
+    function buildP3Stars() {
+      if (!STARS3P.length) { if (p3StarZoneEl) p3StarZoneEl.hidden = true; return; }
+      var frag = document.createDocumentFragment();
+      STARS3P.forEach(function (p) {
+        var c = document.createElement("div");
+        c.className = "rv-card rv-star";
+        c.dataset.sn = p.n;
+        c.setAttribute("role", "button");
+        c.setAttribute("tabindex", "0");
+        c.innerHTML =
+          '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="TRIO STAR POSE ' + p.n + '">' +
+          '<span class="rv-box">\u2713</span>' +
+          '<span class="rv-tag">\u2605 3 ' + String(p.n).padStart(3, "0") + "</span>";
+        c.addEventListener("click", function () { toggleP3Star(p.n); });
+        c.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleP3Star(p.n); }
+        });
+        frag.appendChild(c);
+      });
+      p3StarGridEl.appendChild(frag);
+      p3StarTotalEl.textContent = STARS3P.length;
+      if (p3StarTotalZhEl) p3StarTotalZhEl.textContent = STARS3P.length;
+    }
+
+    function toggleP3Star(n) {
+      if (!canEdit) return;
+      if (p3StarChosen[n]) delete p3StarChosen[n]; else p3StarChosen[n] = true;
+      paintP3Star();
+      markDirty();
+    }
+
+    function setAllP3Star(on) {
+      if (!canEdit) return;
+      p3StarChosen = {};
+      if (on) STARS3P.forEach(function (p) { p3StarChosen[p.n] = true; });
+      paintP3Star();
+      markDirty();
+    }
+
+    function invertP3Star() {
+      if (!canEdit) return;
+      var next = {};
+      STARS3P.forEach(function (p) { if (!p3StarChosen[p.n]) next[p.n] = true; });
+      p3StarChosen = next;
+      paintP3Star();
+      markDirty();
+    }
+
     function save() {
       if (!canEdit) return;
       if (!count()) {
@@ -347,10 +528,12 @@
       btn.innerHTML = '保存中…<span class="zh" lang="zh-HK">儲存緊…</span>';
       var list = Object.keys(chosen).map(function (k) { return parseInt(k, 10); });
       var slist = Object.keys(starChosen).map(function (k) { return parseInt(k, 10); });
+      var p3list = Object.keys(p3Chosen).map(function (k) { return parseInt(k, 10); });
+      var p3slist = Object.keys(p3StarChosen).map(function (k) { return parseInt(k, 10); });
       fetch(API, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-        body: JSON.stringify({ allowed: list, allowedStar: slist })
+        body: JSON.stringify({ allowed: list, allowedStar: slist, allowed3: p3list, allowedStar3: p3slist })
       }).then(function (r) { return r.json().then(function (d) { return { status: r.status, d: d }; }); })
         .then(function (o) {
           btn.disabled = false;
@@ -381,6 +564,12 @@
     $("rvStarAll").addEventListener("click", function () { setAllStar(true); });
     $("rvStarNone").addEventListener("click", function () { setAllStar(false); });
     $("rvStarInvert").addEventListener("click", function () { invertStar(); });
+    $("rvP3All").addEventListener("click", function () { setAllP3(true); });
+    $("rvP3None").addEventListener("click", function () { setAllP3(false); });
+    $("rvP3Invert").addEventListener("click", function () { invertP3(); });
+    $("rvP3StarAll").addEventListener("click", function () { setAllP3Star(true); });
+    $("rvP3StarNone").addEventListener("click", function () { setAllP3Star(false); });
+    $("rvP3StarInvert").addEventListener("click", function () { invertP3Star(); });
     $("rvSave").addEventListener("click", save);
 
     document.addEventListener("contextmenu", function (e) {
@@ -390,6 +579,8 @@
     /* boot */
     build();
     buildStars();
+    buildP3();
+    buildP3Stars();
     if (!token) {
       msg("このリンクは不完全です（認証コードがありません）。主催者に正しいリンクを依頼してください。", "呢條連結唔完整（缺少授權碼），請向主辦索取正確連結。", "warn");
       return;
@@ -420,6 +611,22 @@
           }
           starZoneEl.hidden = false;
         }
+        if (POSES3P.length) {
+          if (Array.isArray(my.allowed3)) {
+            my.allowed3.forEach(function (n) { p3Chosen[n] = true; });
+          } else {
+            POSES3P.forEach(function (p) { p3Chosen[p.n] = true; });   // 未設定 = 全部開放
+          }
+          p3ZoneEl.hidden = false;
+        }
+        if (STARS3P.length) {
+          if (Array.isArray(my.allowedStar3)) {
+            my.allowedStar3.forEach(function (n) { p3StarChosen[n] = true; });
+          } else {
+            STARS3P.forEach(function (p) { p3StarChosen[p.n] = true; });   // 未設定 = 全部開放
+          }
+          p3StarZoneEl.hidden = false;
+        }
         if (my.ts) {
           var d = new Date(my.ts).toLocaleString();
           savedEl.innerHTML = bi("前回保存：" + d, "上次儲存：" + d);
@@ -428,6 +635,8 @@
         }
         paint();
         paintStar();
+        paintP3();
+        paintP3Star();
       })
       .catch(function () { msg("接続に失敗しました。通信を確認してもう一度お試しください。", "連線失敗，請檢查網絡後再試。", "warn"); });
   })();
