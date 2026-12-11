@@ -76,11 +76,12 @@ function cleanItems(items) {
     if (!SHOTS[shot]) shot = "";
     var label = cleanStr(it.label, 80);
     if (!label) continue;
+    var star = cleanStr(it.star, 60);   // 合照女優（單／雙女優活動）
     var thumb = cleanThumb(it.thumb);
     // 合共太大就放棄相片（保留文字），避免成個請求失敗
     if (thumb && thumbTotal + thumb.length > MAX_THUMB_TOTAL) thumb = "";
     thumbTotal += thumb.length;
-    out.push({ label: label, shot: shot, thumb: thumb, kind: kind });
+    out.push({ label: label, shot: shot, thumb: thumb, kind: kind, star: star });
   }
   return out;
 }

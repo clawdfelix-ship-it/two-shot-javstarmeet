@@ -5,11 +5,12 @@
    資料：
      jvm:stars   { "<id>": { id, name, token, allowed:[n..]|null, allowedStar:[n..]|null, ts, by } }
      jvm:active  "<id>"（當前啟用嘅女優；冇 / 唔存在＝全部開放）
+     jvm:event   { mode:"single"|"double", stars:["名A","名B"], ts, by }（活動女優設定；冇＝客人唔使揀女優）
 
    GET
-     公開（客人）：{ ok, allowed, allowedStar }   ← 當前啟用女優嘅組合（前端只用呢個）
+     公開（客人）：{ ok, allowed, allowedStar, event }   ← 當前啟用女優嘅組合 + 活動女優設定
      女優（?t=）  ：{ ok, canEdit, me }            ← 自己嗰組
-     後台（admin） ：{ ok, canEdit, active, stars:[{id,name,allowed,allowedStar,count,active,link}] }
+     後台（admin） ：{ ok, canEdit, active, event, stars:[{id,name,allowed,allowedStar,count,active,link}] }
 
    POST
      女優本人：{ allowed:[n..], allowedStar:[n..] }  → 寫入自己嗰組
@@ -19,6 +20,8 @@
        { action:"delete", id }
        { action:"activate", id }              → 啟用（客人前端即刻跟）
        { action:"deactivate" }                → 停用（回復全部開放）
+       { action:"setEvent", mode, stars }     → 設定活動女優（單／雙女優 + 女優名）
+       { action:"clearEvent" }                → 清除活動女優設定
        { id, allowed:[n..], allowedStar:[n..] } → 設定某女優組合
    ============================================================ */
 var crypto = require("crypto");
@@ -29,6 +32,7 @@ var ADMIN_TOKEN = process.env.ADMIN_TOKEN || "";
 
 var KEY_STARS = "jvm:stars";
 var KEY_ACTIVE = "jvm:active";
+var KEY_EVENT = "jvm:event";
 
 async function redis(command) {
   var r = await fetch(KV_URL, {
@@ -106,6 +110,33 @@ async function getActive() {
   return v ? String(v) : "";
 }
 
+/* 活動女優設定：{ mode:"single"|"double", stars:[名..] }；驗證唔到就當未設定 */
+function cleanEvent(body) {
+  if (!body || typeof body !== "object") return null;
+  var mode = String(body.mode || "");
+  if (mode !== "single" && mode !== "double") return null;
+  var raw = Array.isArray(body.stars) ? body.stars : [];
+  var names = [];
+  for (var i = 0; i < raw.length && names.length < 2; i++) {
+    var nm = String(raw[i] == null ? "" : raw[i]).trim().slice(0, 20);
+    if (nm && names.indexOf(nm) === -1) names.push(nm);
+  }
+  if (mode === "single" && names.length < 1) return null;
+  if (mode === "double" && names.length < 2) return null;
+  return { mode: mode, stars: mode === "single" ? names.slice(0, 1) : names.slice(0, 2) };
+}
+
+async function getEvent() {
+  var raw = await redis(["GET", KEY_EVENT]);
+  if (!raw) return null;
+  try {
+    var o = JSON.parse(raw);
+    if (!o || typeof o !== "object" || !Array.isArray(o.stars) || !o.stars.length) return null;
+    if (o.mode !== "single" && o.mode !== "double") return null;
+    return { mode: o.mode, stars: o.stars.slice(0, 2) };
+  } catch (e) { return null; }
+}
+
 function findByToken(stars, tok) {
   if (!tok) return null;
   var ids = Object.keys(stars);
@@ -152,6 +183,7 @@ module.exports = async function handler(req, res) {
     if (req.method === "GET") {
       var active = await getActive();
       var cur = active && stars[active] ? stars[active] : null;
+      var ev = await getEvent();
       var out = {
         ok: true,
         allowed: cur ? (Array.isArray(cur.allowed) ? cur.allowed : null) : null,
@@ -159,6 +191,7 @@ module.exports = async function handler(req, res) {
         ts: cur ? (cur.ts || 0) : 0,
         canEdit: !!(admin || self),
         active: cur ? { id: cur.id, name: cur.name } : null,
+        event: ev,
       };
       if (admin) {
         var base = baseUrl(req);
@@ -272,6 +305,20 @@ module.exports = async function handler(req, res) {
       if (action === "deactivate") {
         await redis(["DEL", KEY_ACTIVE]);
         return res.status(200).json({ ok: true, allowed: null, allowedStar: null, active: null, stars: allStars(stars, b, "") });
+      }
+
+      if (action === "setEvent") {
+        var ev = cleanEvent(body);
+        if (!ev) return res.status(400).json({ ok: false, error: "bad_event" });
+        ev.ts = Date.now();
+        ev.by = "admin";
+        await redis(["SET", KEY_EVENT, JSON.stringify(ev)]);
+        return res.status(200).json({ ok: true, event: { mode: ev.mode, stars: ev.stars } });
+      }
+
+      if (action === "clearEvent") {
+        await redis(["DEL", KEY_EVENT]);
+        return res.status(200).json({ ok: true, event: null });
       }
 
       if (Array.isArray(body.allowed) || Array.isArray(body.allowedStar)) {

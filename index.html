@@ -278,6 +278,33 @@
           <div class="admin-poses" id="alStarGrid"></div>
         </div>
 
+        <div class="admin-block">
+          <h3 class="admin-sub">活動女優設定</h3>
+          <p class="admin-hint">設定今次活動係「單女優」定「雙女優」。女優名直接喺度輸入（唔使揀上面清單）。</p>
+          <div class="admin-event">
+            <label class="admin-ev-field">
+              <span class="admin-ev-label">活動類型</span>
+              <select class="sug-input admin-star-sel" id="evMode" aria-label="活動類型">
+                <option value="single">單女優</option>
+                <option value="double">雙女優</option>
+              </select>
+            </label>
+            <label class="admin-ev-field">
+              <span class="admin-ev-label">女優 A</span>
+              <input class="sug-input" id="evNameA" type="text" maxlength="20" placeholder="女優名" />
+            </label>
+            <label class="admin-ev-field">
+              <span class="admin-ev-label">女優 B</span>
+              <input class="sug-input" id="evNameB" type="text" maxlength="20" placeholder="第二位女優名" />
+            </label>
+          </div>
+          <div class="admin-posetools">
+            <button class="btn btn-primary btn-mini" id="evSave" type="button">儲存設定</button>
+            <button class="btn btn-ghost btn-mini" id="evClear" type="button">清除設定</button>
+          </div>
+          <p class="admin-hint admin-active-note" id="evNote"></p>
+        </div>
+
         <div class="admin-bar">
           <div class="admin-tabs" id="adminTabs">
             <button class="admin-tab is-on" data-f="pending" type="button">待審批</button>

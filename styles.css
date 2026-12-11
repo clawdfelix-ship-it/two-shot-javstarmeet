@@ -1056,6 +1056,43 @@ body.view-suggest #pickSection { display: none; }
   box-shadow: 0 8px 20px rgba(216, 178, 108, 0.26);
 }
 
+/* 合照女優選擇（shot-card 內）--------------------------------- */
+.shot-star {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 11px;
+  padding-top: 11px;
+  border-top: 1px dashed var(--line);
+}
+.shot-star.is-auto { justify-content: flex-start; }
+.star-pick-label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.shot-star.is-auto { font-size: 12.5px; color: var(--muted); }
+.shot-star.is-auto b { color: var(--gold-soft); font-weight: 700; }
+.star-opts { display: flex; flex: 1; gap: 6px; }
+.star-opt {
+  flex: 1;
+  padding: 8px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: transform .16s, border-color .16s, color .16s, background .16s, box-shadow .2s;
+}
+.star-opt:hover { transform: translateY(-1px); border-color: var(--line-strong); color: var(--text); }
+.star-opt.is-on {
+  border-color: var(--wine);
+  color: #fff;
+  background: linear-gradient(160deg, var(--wine), var(--wine-deep));
+  box-shadow: 0 8px 20px rgba(194, 46, 79, 0.3);
+}
+
 
 /* popularity leaderboard ------------------------------------- */
 .rank-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }

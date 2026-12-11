@@ -164,6 +164,16 @@
       color: #0d2320; background: linear-gradient(160deg, #bff5ee, #4fc3b6 60%, #2f8f88);
       box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
     }
+    /* 合照女優標示 */
+    .item .star-tag {
+      position: absolute; top: 52px; right: 10px; z-index: 2;
+      padding: 6px 13px; border-radius: 999px;
+      font-weight: 700; font-size: 14px; line-height: 1.1; letter-spacing: 0.04em;
+      white-space: nowrap; color: var(--text);
+      background: rgba(20, 19, 25, 0.92);
+      border: 1px solid rgba(216, 178, 108, 0.45);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+    }
 
     .state {
       margin-top: 40px; text-align: center; color: var(--muted);
@@ -321,12 +331,13 @@
           ? '<figcaption class="cap">' + esc(it.label) + "</figcaption>"
           : "";
         var badgeHtml = badge ? '<span class="num">' + esc(badge) + "</span>" : "";
+        var starHtml = it.star ? '<span class="star-tag">' + esc(it.star) + "</span>" : "";
         var shotKey = (it.shot === "phone" || it.shot === "polaroid") ? it.shot : "";
         var shotHtml = '<span class="shot ' + (shotKey || "other") + '">' + shotText(shotKey) + "</span>";
         var cls = "item" + (kind === "custom" ? " is-custom" : "")
           + (kind === "p3" || kind === "p3star" ? " is-3p" : "");
         return '<figure class="' + cls + '">' +
-          badgeHtml + shotHtml + media + cap +
+          badgeHtml + shotHtml + starHtml + media + cap +
         "</figure>";
       }
 

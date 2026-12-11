@@ -19,7 +19,7 @@
   var MAX_QTY = 12;
   var STORE_KEY = "javstar_pose_picker_v1";
 
-  var state = { count: 0, picked: [], shot: {}, custom: [], seq: 1 };
+  var state = { count: 0, picked: [], shot: {}, star: {}, custom: [], seq: 1 };
   var MAX_CUSTOM = 6;
   var ANY_N = 0;                 // 「女優隨意」專用編號（唔屬於 1–80）
   var CUSTOM_N = -1;             // 「自訂動作」專用編號
@@ -57,6 +57,8 @@
     alActiveNote: $("alActiveNote"), stSel: $("stSel"), stNew: $("stNew"),
     stRename: $("stRename"), stDel: $("stDel"),
     alStarGrid: $("alStarGrid"), alStarNum: $("alStarNum"), alStarAll: $("alStarAll"), alStarNone: $("alStarNone"),
+    evMode: $("evMode"), evNameA: $("evNameA"), evNameB: $("evNameB"),
+    evSave: $("evSave"), evClear: $("evClear"), evNote: $("evNote"),
     wpNote: $("wpNote"), anyCard: null, customAddCard: null,
     customModal: $("customModal"), cmClose: $("cmClose"), cmDrop: $("cmDrop"), cmFile: $("cmFile"),
     cmPreview: $("cmPreview"), cmDropText: $("cmDropText"), cmNote: $("cmNote"),
@@ -135,6 +137,46 @@
     return STARS.filter(function (p) { return isStarAllowed(p.n); });
   }
 
+  /* ---- 活動女優設定（Admin 設定「單女優 / 雙女優」＋女優名）---- */
+  var eventCfg = null;   // { mode:"single"|"double", stars:[名..] } 或 null
+  function evStars() { return eventCfg && Array.isArray(eventCfg.stars) ? eventCfg.stars : []; }
+  function evMode() { return eventCfg ? eventCfg.mode : ""; }
+  function hasEvent() { return evStars().length > 0; }
+  function isSingleEvent() { return evMode() === "single" && evStars().length >= 1; }
+  function isP3Item(n) { return isP3(n) || isP3Star(n); }
+  /* 某張相嘅合照女優：單女優自動帶出；三人自動兩位；雙女優嘅二人相由客人揀 */
+  function starFor(it) {
+    var names = evStars();
+    if (!names.length) return "";
+    if (isP3Item(it.n)) return names.length >= 2 ? (names[0] + " + " + names[1]) : names[0];
+    if (isSingleEvent()) return names[0];
+    var pick = state.star[it.k];
+    return (pick === names[0] || pick === names[1]) ? pick : "";
+  }
+  function dropP3Picks() {
+    var changed = false;
+    state.picked = state.picked.filter(function (it) {
+      if (!isP3Item(it.n)) return true;
+      changed = true;
+      delete state.shot[it.k];
+      delete state.star[it.k];
+      return false;
+    });
+    return changed;
+  }
+  function applyEvent(ev) {
+    eventCfg = (ev && Array.isArray(ev.stars) && ev.stars.length)
+      ? { mode: ev.mode === "double" ? "double" : "single", stars: ev.stars.slice(0, 2) }
+      : null;
+    var hideP3 = isSingleEvent();
+    if (el.p3Zone) el.p3Zone.classList.toggle("is-hidden", hideP3);
+    if (el.p3StarZone) el.p3StarZone.classList.toggle("is-hidden", hideP3);
+    if (hideP3) dropP3Picks();
+    if (currentView === "shot") renderShotPage();
+    syncAll();
+    save();
+  }
+
   /* ---- 自訂動作：state.custom 係「相片庫」，state.picked 用 CUSTOM_N 引用佢 ---- */
   function customByKey(k) {
     for (var i = 0; i < state.custom.length; i++) {
@@ -169,6 +211,12 @@
     return state.count > 0 && state.picked.length === state.count &&
       state.picked.every(function (it) { return !!state.shot[it.k]; });
   }
+  /* 合照女優：單女優自動帶出（永遠 ready）；雙女優要每張二人相揀咗先 */
+  function starsReady() {
+    if (!hasEvent()) return true;
+    return state.picked.every(function (it) { return !!starFor(it); });
+  }
+  function allReady() { return shotsReady() && starsReady(); }
   /* ---- 清單排序：手機先，再拍立得；同一組內按動作編號 ---- */
   var SHOT_ORDER = { phone: 0, polaroid: 1 };
   function sortedPicked() {
@@ -193,12 +241,13 @@
   function removePick(k) {
     state.picked = state.picked.filter(function (it) { return it.k !== k; });
     delete state.shot[k];
+    delete state.star[k];
     step3Prompted = false;
     step4Prompted = false;
   }
   function removeOneOf(n) {
     for (var i = state.picked.length - 1; i >= 0; i--) {
-      if (state.picked[i].n === n) { delete state.shot[state.picked[i].k]; state.picked.splice(i, 1); step3Prompted = false; step4Prompted = false; return; }
+      if (state.picked[i].n === n) { delete state.shot[state.picked[i].k]; delete state.star[state.picked[i].k]; state.picked.splice(i, 1); step3Prompted = false; step4Prompted = false; return; }
     }
   }
   /* 由相片庫徹底刪除一個自訂動作（同時移出 Wishlist） */
@@ -229,8 +278,10 @@
       }
 
       var sh = s.shot && typeof s.shot === "object" ? s.shot : {};
+      var sk = s.star && typeof s.star === "object" ? s.star : {};
       state.picked = [];
       state.shot = {};
+      state.star = {};
       var maxK = 0;
       if (Array.isArray(s.picked)) s.picked.forEach(function (raw) {
         // 兼容舊格式（純數字 + shot 以數字為 key）同新格式 { k, n }
@@ -244,6 +295,8 @@
         state.picked.push({ k: k, n: n });
         var m = sh[isObj ? k : n];
         if (SHOT_LABEL[m] !== undefined) state.shot[k] = m;
+        var sv = sk[isObj ? k : n];
+        if (typeof sv === "string" && sv) state.star[k] = sv;
       });
       if (maxK >= state.seq) state.seq = maxK + 1;
     } catch (e) {}
@@ -280,7 +333,7 @@
     step3Prompted = false;
     step4Prompted = false;
     if (state.picked.length > v) {
-      state.picked.slice(v).forEach(function (it) { delete state.shot[it.k]; });
+      state.picked.slice(v).forEach(function (it) { delete state.shot[it.k]; delete state.star[it.k]; });
       state.picked = state.picked.slice(0, v);
       toast("數量改細，已自動移除多出嘅動作", "warn");
     }
@@ -327,7 +380,7 @@
   }
   /* 揀齊影法 → 提示去 STEP 4（只提示一次，且只喺揀影法頁） */
   function maybePromptStep4() {
-    if (!shotsReady()) { step4Prompted = false; return; }
+    if (!allReady()) { step4Prompted = false; return; }
     if (step4Prompted || currentView !== "shot") return;
     step4Prompted = true;
     openStepModal(4, "影法都揀好晒",
@@ -543,6 +596,10 @@
   }
 
   function togglePick(n) {
+    if (isP3Item(n) && isSingleEvent()) {
+      toast("單女優活動冇三人合照", "warn");
+      return;
+    }
     if (isPicked(n)) {
       removeOneOf(n);
     } else if (!addPick(n)) {
@@ -611,7 +668,7 @@
       .map(function (it) { return it.k; });
     if (keys.length <= lim) return false;
     var drop = keys.slice(lim);
-    drop.forEach(function (k) { delete state.shot[k]; });
+    drop.forEach(function (k) { delete state.shot[k]; delete state.star[k]; });
     state.picked = state.picked.filter(function (it) { return drop.indexOf(it.k) === -1; });
     return true;
   }
@@ -787,6 +844,7 @@
     if (!state.picked.length) return;
     state.picked = [];
     state.shot = {};
+    state.star = {};
     step3Prompted = false;
     step4Prompted = false;
     POSES.forEach(function (p) { paintCard(p.n); });
@@ -841,10 +899,10 @@
     var active = 1;
     if (state.count > 0) active = 2;
     if (full) active = 3;
-    if (shotsReady()) active = 4;
+    if (allReady()) active = 4;
     if (currentView === "shot") active = 3;
     if (currentView === "wishlist") active = 4;
-    var reach = { 1: true, 2: state.count > 0, 3: full, 4: shotsReady() };
+    var reach = { 1: true, 2: state.count > 0, 3: full, 4: allReady() };
     steps.forEach(function (s, i) {
       var idx = i + 1;
       s.classList.toggle("is-active", idx === active);
@@ -869,7 +927,7 @@
       if (!state.count || state.picked.length !== state.count) { toast("要揀齊動作先可以揀影法", "warn"); return; }
       openShotPage();
     } else if (n === 4) {
-      if (!shotsReady()) { toast("仲有動作未揀影法", "warn"); return; }
+      if (!allReady()) { toast("仲有動作未揀影法", "warn"); return; }
       openWishPage();
     }
   }
@@ -1111,8 +1169,8 @@
   }
 
   function openWishPage() {
-    if (!shotsReady()) {
-      toast("仲有動作未揀影法", "warn");
+    if (!allReady()) {
+      toast("仲有動作未揀影法或合照女優", "warn");
       openShotPage();
       return;
     }
@@ -1196,8 +1254,9 @@
     list.forEach(function (it) {
       var n = it.n, k = it.k;
       var cur = shotOf(k);
+      var done = !!cur && (!hasEvent() || !!starFor(it));
       var card = document.createElement("div");
-      card.className = "shot-card" + (cur ? " is-done" : "") + (isAny(n) ? " is-any" : "") + (isCustom(n) ? " is-custom" : "");
+      card.className = "shot-card" + (done ? " is-done" : "") + (isAny(n) ? " is-any" : "") + (isCustom(n) ? " is-custom" : "");
       card.dataset.n = n;
       card.dataset.k = k;
       card.innerHTML =
@@ -1210,6 +1269,7 @@
             '<button class="shot-opt' + (cur === "polaroid" ? " is-on" : "") + '" data-m="polaroid" type="button" aria-pressed="' +
               (cur === "polaroid") + '">' + SHOT_SVG.polaroid + "拍立得</button>" +
           "</div>" +
+          starOptsHtml(it) +
         "</div>";
       var media = card.querySelector("img");
       if (media) media.addEventListener("click", function () {
@@ -1218,9 +1278,53 @@
       Array.prototype.forEach.call(card.querySelectorAll(".shot-opt"), function (b) {
         b.addEventListener("click", function () { setShot(k, b.dataset.m); });
       });
+      Array.prototype.forEach.call(card.querySelectorAll(".star-opt"), function (b) {
+        b.addEventListener("click", function () { setStar(k, parseInt(b.dataset.si, 10)); });
+      });
       el.shotGrid.appendChild(card);
     });
     syncShot();
+  }
+
+  /* 合照女優選擇：單女優自動帶出；三人自動兩位；雙女優嘅二人相先要揀 */
+  function starOptsHtml(it) {
+    if (!hasEvent()) return "";
+    var names = evStars();
+    if (isP3Item(it.n) || isSingleEvent()) {
+      var who = (isP3Item(it.n) && names.length >= 2) ? (names[0] + " + " + names[1]) : names[0];
+      return '<div class="shot-star is-auto">合照女優 · <b>' + escapeHtml(who) + "</b></div>";
+    }
+    var cur = starFor(it);
+    var btns = names.map(function (name, i) {
+      return '<button class="star-opt' + (cur === name ? " is-on" : "") + '" data-si="' + i +
+        '" type="button" aria-pressed="' + (cur === name) + '">' + escapeHtml(name) + "</button>";
+    }).join("");
+    return '<div class="shot-star"><span class="star-pick-label">同邊位合照？</span>' +
+      '<div class="star-opts" role="group" aria-label="合照女優">' + btns + "</div></div>";
+  }
+
+  function pickByKey(k) {
+    for (var i = 0; i < state.picked.length; i++) { if (state.picked[i].k === k) return state.picked[i]; }
+    return null;
+  }
+
+  function setStar(k, i) {
+    var name = evStars()[i];
+    if (typeof name !== "string" || !name) return;
+    state.star[k] = name;
+    var card = el.shotGrid.querySelector('.shot-card[data-k="' + k + '"]');
+    if (card) {
+      Array.prototype.forEach.call(card.querySelectorAll(".star-opt"), function (b) {
+        var on = parseInt(b.dataset.si, 10) === i;
+        b.classList.toggle("is-on", on);
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      var it = pickByKey(k);
+      if (it) card.classList.toggle("is-done", !!shotOf(k) && !!starFor(it));
+    }
+    save();
+    syncShot();
+    syncStepper();
   }
 
   function setShot(k, m) {
@@ -1228,7 +1332,8 @@
     state.shot[k] = m;
     var card = el.shotGrid.querySelector('.shot-card[data-k="' + k + '"]');
     if (card) {
-      card.classList.add("is-done");
+      var it = pickByKey(k);
+      card.classList.toggle("is-done", !hasEvent() || (it ? !!starFor(it) : false));
       Array.prototype.forEach.call(card.querySelectorAll(".shot-opt"), function (b) {
         var on = b.dataset.m === m;
         b.classList.toggle("is-on", on);
@@ -1242,11 +1347,15 @@
 
   function syncShot() {
     if (!el.shConfirm) return;
-    var left = state.picked.filter(function (it) { return !state.shot[it.k]; }).length;
-    el.shConfirm.disabled = !shotsReady();
+    var leftShot = state.picked.filter(function (it) { return !state.shot[it.k]; }).length;
+    var leftStar = hasEvent() ? state.picked.filter(function (it) { return !starFor(it); }).length : 0;
+    el.shConfirm.disabled = !allReady();
+    var parts = [];
+    if (leftShot) parts.push("仲有 " + leftShot + " 張未揀影法");
+    if (leftStar) parts.push("仲有 " + leftStar + " 張未揀合照女優");
     el.shotHint.textContent = !state.picked.length ? "未揀任何動作"
-      : (left ? "仲有 " + left + " 張未揀影法" : "全部揀好 \u2713");
-    el.shotHint.classList.toggle("is-ok", !!state.picked.length && !left);
+      : (parts.length ? parts.join("，") : "全部揀好 \u2713");
+    el.shotHint.classList.toggle("is-ok", !!state.picked.length && !parts.length);
     maybePromptStep4();
   }
 
@@ -1271,7 +1380,7 @@
   function viewFromHash() {
     var h = location.hash;
     if (h === "#shot" && state.count && state.picked.length === state.count) return "shot";
-    if (h === "#wishlist" && shotsReady()) return "wishlist";
+    if (h === "#wishlist" && allReady()) return "wishlist";
     if (h === "#popular") return "popular";
     if (h === "#suggest") return "suggest";
     if (h === "#admin") return "admin";
@@ -1311,7 +1420,7 @@
     /* 簽名只用輕量指紋（唔存整張圖），避免 localStorage 爆滿 */
     try {
       return JSON.stringify(items.map(function (o) {
-        return [o.kind, o.label, o.shot, o.thumb ? (o.thumb.length + ":" + o.thumb.slice(0, 24)) : ""];
+        return [o.kind, o.label, o.shot, o.star || "", o.thumb ? (o.thumb.length + ":" + o.thumb.slice(0, 24)) : ""];
       }));
     } catch (e) { return ""; }
   }
@@ -1329,7 +1438,7 @@
 
   function orderItems() {
     return sortedPicked().map(function (it) {
-      var o = { label: itemLabel(it), shot: shotOf(it.k) || "", kind: "pose", thumb: "" };
+      var o = { label: itemLabel(it), shot: shotOf(it.k) || "", kind: "pose", thumb: "", star: starFor(it) };
       if (isAny(it.n)) {
         o.kind = "any";
       } else if (isCustom(it.n)) {
@@ -2136,6 +2245,7 @@
           alSet = s && Array.isArray(s.allowed) ? s.allowed.slice() : null;
           alStarSet = s && Array.isArray(s.allowedStar) ? s.allowedStar.slice() : null;
           paintAlAll();
+          paintEventForm(o.d.event);
         } else if (o.status === 401) {
           lockAdmin("登入已過期，請重新輸入密碼", true);
         } else if (o.status === 503) {
@@ -2159,6 +2269,7 @@
     if (e === "bad_list") { toast("至少要開放 1 個動作", "warn"); return; }
     if (e === "bad_name") { toast("名唔可以空白", "warn"); return; }
     if (e === "not_found") { toast("搵唔到呢位女優", "warn"); return; }
+    if (e === "bad_event") { toast("活動女優設定唔完整（單女優要 1 位、雙女優要 2 位）", "warn"); return; }
     toast("操作失敗，請再試", "warn");
   }
   function alRun(fn) {
@@ -2171,6 +2282,62 @@
     if (o.d && Array.isArray(o.d.stars)) starsList = o.d.stars;
     if (o.d && ("active" in o.d)) activeStar = o.d.active || null;
   }
+
+  /* 活動女優設定（單／雙女優）-------------------------------- */
+  function evStarsFromForm() {
+    var mode = el.evMode ? el.evMode.value : "single";
+    var a = el.evNameA ? String(el.evNameA.value || "").trim().slice(0, 20) : "";
+    var b = el.evNameB ? String(el.evNameB.value || "").trim().slice(0, 20) : "";
+    var names = [];
+    if (a) names.push(a);
+    if (mode === "double" && b && b !== a) names.push(b);
+    return { mode: mode, stars: names };
+  }
+  function syncEventForm() {
+    var dbl = !!(el.evMode && el.evMode.value === "double");
+    if (el.evNameB) el.evNameB.classList.toggle("is-hidden", !dbl);
+    if (el.evNote) {
+      el.evNote.textContent = dbl
+        ? "雙女優活動：客人喺影法頁每張二人合照揀同邊位；三人合照自動當兩位一齊。"
+        : "單女優活動：影法頁自動帶出女優，唔會顯示三人合照區。";
+    }
+  }
+  function paintEventForm(ev) {
+    if (el.evMode) el.evMode.value = ev && ev.mode === "double" ? "double" : "single";
+    var names = ev && Array.isArray(ev.stars) ? ev.stars : [];
+    if (el.evNameA) el.evNameA.value = names[0] || "";
+    if (el.evNameB) el.evNameB.value = names[1] || "";
+    syncEventForm();
+  }
+
+  if (el.evMode) el.evMode.addEventListener("change", syncEventForm);
+
+  if (el.evSave) el.evSave.addEventListener("click", function () {
+    var cfg = evStarsFromForm();
+    if (!cfg.stars.length) { toast("請填女優名", "warn"); return; }
+    if (cfg.mode === "double" && cfg.stars.length < 2) { toast("雙女優活動要填兩位女優名", "warn"); return; }
+    alRun(function () {
+      return apiAl({ action: "setEvent", mode: cfg.mode, stars: cfg.stars }).then(function (o) {
+        if (o.d && o.d.ok) {
+          applyEvent(o.d.event);
+          paintEventForm(o.d.event);
+          toast("已設定活動女優 \u2713", "gold");
+        } else alErr(o);
+      });
+    });
+  });
+
+  if (el.evClear) el.evClear.addEventListener("click", function () {
+    alRun(function () {
+      return apiAl({ action: "clearEvent" }).then(function (o) {
+        if (o.d && o.d.ok) {
+          applyEvent(null);
+          paintEventForm(null);
+          toast("已清除活動女優設定", "gold");
+        } else alErr(o);
+      });
+    });
+  });
 
   if (el.stSel) el.stSel.addEventListener("change", function () {
     curStarId = el.stSel.value;
@@ -2359,7 +2526,7 @@
   function loadAllowed() {
     fetch(API_ALLOWED)
       .then(function (r) { return r.json(); })
-      .then(function (d) { if (d && d.ok) applyAllowed(d.allowed, d.allowedStar); })
+      .then(function (d) { if (d && d.ok) { applyAllowed(d.allowed, d.allowedStar); applyEvent(d.event); } })
       .catch(function () {});
   }
 
