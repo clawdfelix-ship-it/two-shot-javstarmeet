@@ -18,7 +18,7 @@ var KEY = "jvm:orders";
 var ALPHA = "0123456789"; // 4 位數字編號，簡單易讀
 var ID_LEN = 4;
 var MAX_ITEMS = 30;
-var KINDS = { pose: 1, star: 1, any: 1, custom: 1 };
+var KINDS = { pose: 1, star: 1, any: 1, custom: 1, p3: 1, p3star: 1 };
 var SHOTS = { phone: 1, polaroid: 1 };
 
 async function redis(command) {

@@ -123,6 +123,31 @@
         </div>
         <div class="grid star-grid" id="starGrid"></div>
       </div>
+
+      <!-- 三人合照 · 動作 -->
+      <div class="star-zone p3-zone" id="p3Zone">
+        <div class="star-zone-head">
+          <span class="star-zone-kicker">◇ TRIO POSE · <b id="p3Count">0</b> 個</span>
+          <h3>三人合照動作</h3>
+          <p class="star-zone-def">三人合照動作，同二人動作一樣，揀一個就佔一張相，可以混喺同一張清單。</p>
+        </div>
+        <div class="grid p3-grid" id="p3Grid"></div>
+      </div>
+
+      <!-- 三人星星 POSE · 需解鎖 -->
+      <div class="star-zone p3-star-zone is-locked" id="p3StarZone">
+        <div class="star-zone-head">
+          <span class="star-zone-kicker">★ TRIO STAR POSE</span>
+          <h3>三人星星 POSE</h3>
+          <p class="star-zone-def">三人星星 POSE 係女優加推嘅特別動作，同普通動作一樣，揀一個就佔一張相。</p>
+          <div class="star-rule">
+            <span class="star-rule-chip"><b>3</b> 張 → 最多 <b>1 張</b>星星 POSE</span>
+            <span class="star-rule-chip"><b>5</b> 張或以上 → <b>任意揀</b></span>
+          </div>
+          <p class="star-zone-note" id="p3StarZoneNote">揀 3 張最多可以有 1 張係星星 POSE，揀 5 張或以上可以任意揀。</p>
+        </div>
+        <div class="grid star-grid" id="p3StarGrid"></div>
+      </div>
     </section>
 
     <!-- STEP 3 : SHOT MODE（逐張揀 手機 / 拍立得） -->
@@ -164,6 +189,10 @@
         <p class="kicker">MOST LOVED POSES</p>
         <h2>人氣榜 · 粉絲最愛</h2>
         <p class="lead">最多人撳 ♥ 嘅動作排喺前面。全站共 <em id="popTotal">0</em> 個喜愛。</p>
+        <div class="rank-toggle" id="rankToggle" role="tablist" aria-label="人氣榜分類">
+          <button class="rank-tab is-on" type="button" data-rank="2p" role="tab" aria-pressed="true">二人動作</button>
+          <button class="rank-tab" type="button" data-rank="3p" role="tab" aria-pressed="false">三人動作</button>
+        </div>
       </div>
       <div class="wish-page-grid rank-grid" id="popGrid"></div>
       <div class="wish-page-actions">
@@ -387,6 +416,7 @@
 
   <script src="poses.js"></script>
   <script src="stars.js"></script>
+  <script src="poses3p.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

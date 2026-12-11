@@ -10,6 +10,12 @@
   var STARS = window.STAR_POSES || [];      // 星星 POSE（獨立編號 1..STAR_TOTAL）
   var STAR_TOTAL = STARS.length;
   var STAR_BASE = 1000;                     // 星星 POSE 內部編號 = STAR_BASE + 索引（避免同 1–80 撞）
+  var POSES_3P = window.POSES_3P || [];     // 三人合照動作（獨立編號 1..P3_TOTAL）
+  var P3_TOTAL = POSES_3P.length;
+  var STAR_3P = window.STAR_POSES_3P || []; // 三人星星 POSE（SSR，獨立編號 1..P3_STAR_TOTAL）
+  var STAR_3P_TOTAL = STAR_3P.length;
+  var P3_BASE = 2000;                       // 三人動作內部編號 = P3_BASE + 索引（2001..）
+  var P3_STAR_BASE = 3000;                  // 三人星星內部編號 = P3_STAR_BASE + 索引（3001..）
   var MAX_QTY = 12;
   var STORE_KEY = "javstar_pose_picker_v1";
 
@@ -26,6 +32,9 @@
     qtyChips: $("qtyChips"), startBtn: $("startBtn"), qtyHint: $("qtyHint"), qtySection: $("qtySection"),
     pickSection: $("pickSection"), poseGrid: $("poseGrid"), sortBar: $("sortBar"),
     starZone: $("starZone"), starGrid: $("starGrid"), starZoneNote: $("starZoneNote"),
+    p3Zone: $("p3Zone"), p3Grid: $("p3Grid"), p3Count: $("p3Count"),
+    p3StarZone: $("p3StarZone"), p3StarGrid: $("p3StarGrid"), p3StarZoneNote: $("p3StarZoneNote"),
+    rankToggle: $("rankToggle"),
     pickedNum: $("pickedNum"), targetNum: $("targetNum"), progressFill: $("progressFill"),
     clearBtn: $("clearBtn"), gachaBtn: $("gachaBtn"), doneBtn: $("doneBtn"),
     drawer: $("drawer"), drawerSub: $("drawerSub"), wishList: $("wishList"), drawerDoneBtn: $("drawerDoneBtn"),
@@ -65,10 +74,22 @@
   function pad(n) { return String(n).padStart(3, "0"); }
   function isAny(n) { return n === ANY_N; }
   function isCustom(n) { return n === CUSTOM_N; }
-  function isStar(n) { return n >= STAR_BASE; }
+  function isStar(n) { return n >= STAR_BASE && n < P3_BASE; }   // 二人星星（1000..1999）
   function starIdx(n) { return n - STAR_BASE; }
   function starPose(n) { return STARS[starIdx(n) - 1]; }
-  function pose(n) { return isAny(n) ? null : (isStar(n) ? starPose(n) : POSES[n - 1]); }
+  function isP3(n) { return n >= P3_BASE && n < P3_STAR_BASE; }  // 三人動作（2000..2999）
+  function p3Idx(n) { return n - P3_BASE; }
+  function p3Pose(n) { return POSES_3P[p3Idx(n) - 1]; }
+  function isP3Star(n) { return n >= P3_STAR_BASE; }             // 三人星星（3000+）
+  function p3StarIdx(n) { return n - P3_STAR_BASE; }
+  function p3StarPose(n) { return STAR_3P[p3StarIdx(n) - 1]; }
+  function pose(n) {
+    if (isAny(n)) return null;
+    if (isP3Star(n)) return p3StarPose(n);
+    if (isP3(n)) return p3Pose(n);
+    if (isStar(n)) return starPose(n);
+    return POSES[n - 1];
+  }
   function nextKey() { return state.seq++; }
 
   /* ---- GA4 事件追蹤（未載入 gtag 時自動略過） ---- */
@@ -80,6 +101,8 @@
   function trackPoseId(n) {
     if (isAny(n)) return "any";
     if (isCustom(n)) return "custom";
+    if (isP3Star(n)) return "p3star_" + pad(p3StarIdx(n));
+    if (isP3(n)) return "p3_" + pad(p3Idx(n));
     if (isStar(n)) return "star_" + pad(starIdx(n));
     return pad(n);
   }
@@ -87,6 +110,8 @@
   function isPicked(n) { return countOf(n) > 0; }
   function label(n) {
     if (isAny(n)) return "女優隨意";
+    if (isP3Star(n)) return "三人星星 " + pad(p3StarIdx(n));
+    if (isP3(n)) return "三人 POSE " + pad(p3Idx(n));
     if (isStar(n)) return "星星 POSE " + pad(starIdx(n));
     return "POSE " + pad(n);
   }
@@ -211,7 +236,7 @@
         // 兼容舊格式（純數字 + shot 以數字為 key）同新格式 { k, n }
         var isObj = raw && typeof raw === "object";
         var n = isObj ? raw.n : raw;
-        if (!(isAny(n) || isCustom(n) || isStar(n) || (n >= 1 && n <= TOTAL))) return;
+        if (!(isAny(n) || isCustom(n) || isStar(n) || isP3(n) || isP3Star(n) || (n >= 1 && n <= TOTAL))) return;
         if (state.count === 0 || state.picked.length >= state.count) return;
         var k = (isObj && typeof raw.k === "number") ? raw.k : nextKey();
         if (isCustom(n) && !customByKey(k)) return;   // 相片已經冇咗
@@ -424,7 +449,16 @@
     el.poseGrid.appendChild(frag);
   }
 
-  function cardOf(n) { return el.poseGrid.querySelector('.card[data-n="' + n + '"]'); }
+  function gridFor(n) {
+    if (isP3Star(n)) return el.p3StarGrid;
+    if (isStar(n)) return el.starGrid;
+    if (isP3(n)) return el.p3Grid;
+    return el.poseGrid;
+  }
+  function cardOf(n) {
+    var g = gridFor(n);
+    return g ? g.querySelector('.card[data-n="' + n + '"]') : null;
+  }
 
   /* ---- 排序：順序（編號）/ 受歡迎（票數）；「女優隨意」同「自訂動作」固定最後 ---- */
   var sortMode = "order";
@@ -522,7 +556,7 @@
 
   function paintCard(n) {
     if (isAny(n)) { paintAnyCard(); return; }
-    if (isStar(n)) { paintStarCard(n); return; }
+    if (isStar(n) || isP3Star(n)) { paintStarCard(n); return; }
     var c = cardOf(n);
     if (!c) return;
     var on = isPicked(n);
@@ -552,14 +586,16 @@
   }
 
   /* ---- 星星 POSE · 需解鎖區 ----
-     解鎖門檻跟「目標張數」(state.count)：>=5 任意揀；3–4 只可揀 1 個；<3 全鎖 */
+     解鎖門檻跟「目標張數」(state.count)：>=5 任意揀；3–4 只可揀 1 個；<3 全鎖
+     二人星星同三人星星合共一齊計（合共最多 1 張） */
   function starPickLimit() {
     if (state.count >= 5) return Infinity;   // 任意揀
     if (state.count >= 3) return 1;          // 只可揀 1 個
     return 0;                                // 未解鎖
   }
+  function isStarKind(n) { return isStar(n) || isP3Star(n); }
   function starPickCount() {
-    return state.picked.filter(function (it) { return isStar(it.n); }).length;
+    return state.picked.filter(function (it) { return isStarKind(it.n); }).length;
   }
   function isStarSelectable(n) {
     var lim = starPickLimit();
@@ -567,11 +603,11 @@
     if (isPicked(n)) return true;            // 已揀咗嘅一定可以取消
     return starPickCount() < lim;
   }
-  /* 張數改細／開放清單收窄後，移除超出上限嘅星星 POSE */
+  /* 張數改細／開放清單收窄後，移除超出上限嘅星星 POSE（二人＋三人合共） */
   function enforceStarLimit() {
     var lim = starPickLimit();
     if (lim === Infinity) return false;
-    var keys = state.picked.filter(function (it) { return isStar(it.n); })
+    var keys = state.picked.filter(function (it) { return isStarKind(it.n); })
       .map(function (it) { return it.k; });
     if (keys.length <= lim) return false;
     var drop = keys.slice(lim);
@@ -580,11 +616,8 @@
     return true;
   }
 
-  function starCardOf(n) {
-    return el.starGrid ? el.starGrid.querySelector('.card[data-n="' + n + '"]') : null;
-  }
   function paintStarCard(n) {
-    var c = starCardOf(n);
+    var c = cardOf(n);
     if (!c) return;
     var on = isPicked(n);
     var locked = !isStarSelectable(n);
@@ -629,22 +662,107 @@
     paintStarZone();
   }
 
-  function paintStarZone() {
-    if (!el.starZone) return;
-    var lim = starPickLimit();
-    el.starZone.classList.toggle("is-locked", lim === 0);
-    if (el.starZoneNote) {
-      if (lim === 0) {
-        el.starZoneNote.innerHTML = '揀滿 <span class="hl">3 張</span>先解鎖到星星 POSE（最多 1 張）；揀到 <span class="hl">5 張或以上</span>就任意揀。';
-      } else if (lim === Infinity) {
-        el.starZoneNote.innerHTML = '已全面解鎖：星星 POSE <span class="hl">任意揀</span>（每個佔一張相）。';
-      } else {
-        el.starZoneNote.innerHTML = '已解鎖：最多可以有 <span class="hl">1 張</span>係星星 POSE。揀到 <span class="hl">5 張或以上</span>就任意揀。';
-      }
-    }
-    Array.prototype.forEach.call(el.starGrid.children, function (c) {
-      paintStarCard(parseInt(c.dataset.n, 10));
+  /* ---- 三人合照 · 動作格 ---- */
+  function buildP3Grid() {
+    if (!el.p3Grid) return;
+    el.p3Grid.innerHTML = "";
+    var frag = document.createDocumentFragment();
+    POSES_3P.forEach(function (p) {
+      var n = P3_BASE + p.n;
+      var card = document.createElement("div");
+      card.className = "card card-p3";
+      card.dataset.n = n;
+      card.setAttribute("role", "button");
+      card.setAttribute("tabindex", "0");
+      card.setAttribute("aria-pressed", "false");
+      card.innerHTML =
+        '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="' + label(n) + '">' +
+        '<span class="card-check">\u2713</span>' +
+        '<button class="card-zoom" type="button" aria-label="睇大圖">' + ZOOM_SVG + "</button>" +
+        '<span class="card-foot">' +
+          '<span class="card-tag"><em>三人</em><b>' + pad(p.n) + "</b></span>" +
+          '<button class="card-vote" type="button" aria-label="投一票" aria-pressed="false">' + HEART_SVG + "<b>0</b></button>" +
+        "</span>";
+      card.addEventListener("click", function () { togglePick(n); });
+      card.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); togglePick(n); }
+      });
+      var zoom = card.querySelector(".card-zoom");
+      zoom.addEventListener("click", function (e) { e.stopPropagation(); openLightbox(n); });
+      zoom.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); e.preventDefault(); openLightbox(n); }
+      });
+      var voteBtn = card.querySelector(".card-vote");
+      voteBtn.addEventListener("click", function (e) { e.stopPropagation(); castVote(n); });
+      voteBtn.addEventListener("keydown", function (e) { e.stopPropagation(); });
+      frag.appendChild(card);
     });
+    el.p3Grid.appendChild(frag);
+    if (el.p3Count) el.p3Count.textContent = P3_TOTAL;
+    POSES_3P.forEach(function (p) { if (isPicked(P3_BASE + p.n)) paintCard(P3_BASE + p.n); });
+  }
+
+  /* ---- 三人合照 · 星星格（同星星 POSE 一樣要解鎖） ---- */
+  function buildP3StarGrid() {
+    if (!el.p3StarGrid) return;
+    el.p3StarGrid.innerHTML = "";
+    var frag = document.createDocumentFragment();
+    STAR_3P.forEach(function (p) {
+      var n = P3_STAR_BASE + p.n;
+      var card = document.createElement("div");
+      card.className = "card card-star";
+      card.dataset.n = n;
+      card.setAttribute("role", "button");
+      card.setAttribute("tabindex", "0");
+      card.setAttribute("aria-pressed", "false");
+      card.innerHTML =
+        '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="' + label(n) + '">' +
+        '<span class="card-check">\u2713</span>' +
+        '<span class="card-lock" aria-hidden="true">' + LOCK_SVG + "</span>" +
+        '<button class="card-zoom" type="button" aria-label="睇大圖">' + ZOOM_SVG + "</button>" +
+        '<span class="card-foot">' +
+          '<span class="card-tag"><em>\u2605三人</em><b>' + pad(p.n) + "</b></span>" +
+        "</span>";
+      card.addEventListener("click", function () { toggleStarPick(n); });
+      card.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleStarPick(n); }
+      });
+      var zoom = card.querySelector(".card-zoom");
+      zoom.addEventListener("click", function (e) { e.stopPropagation(); openLightbox(n); });
+      zoom.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); e.preventDefault(); openLightbox(n); }
+      });
+      frag.appendChild(card);
+    });
+    el.p3StarGrid.appendChild(frag);
+    paintStarZone();
+  }
+
+  function starNoteHtml(lim) {
+    if (lim === 0) {
+      return '揀滿 <span class="hl">3 張</span>先解鎖到星星 POSE（二人＋三人合共最多 1 張）；揀到 <span class="hl">5 張或以上</span>就任意揀。';
+    }
+    if (lim === Infinity) {
+      return '已全面解鎖：星星 POSE <span class="hl">任意揀</span>（每個佔一張相）。';
+    }
+    return '已解鎖：二人＋三人星星 POSE 合共最多 <span class="hl">1 張</span>。揀到 <span class="hl">5 張或以上</span>就任意揀。';
+  }
+  function paintStarZone() {
+    var lim = starPickLimit();
+    if (el.starZone) {
+      el.starZone.classList.toggle("is-locked", lim === 0);
+      if (el.starZoneNote) el.starZoneNote.innerHTML = starNoteHtml(lim);
+      Array.prototype.forEach.call(el.starGrid.children, function (c) {
+        paintStarCard(parseInt(c.dataset.n, 10));
+      });
+    }
+    if (el.p3StarZone) {
+      el.p3StarZone.classList.toggle("is-locked", lim === 0);
+      if (el.p3StarZoneNote) el.p3StarZoneNote.innerHTML = starNoteHtml(lim);
+      Array.prototype.forEach.call(el.p3StarGrid.children, function (c) {
+        paintStarCard(parseInt(c.dataset.n, 10));
+      });
+    }
   }
 
   function toggleStarPick(n) {
@@ -654,7 +772,7 @@
       toast("揀滿 3 張先解鎖到星星 POSE", "warn");
       return;
     } else if (!isStarSelectable(n)) {
-      toast("揀 3–4 張只可以揀 1 個星星 POSE，揀到 5 張或以上就任意揀", "warn");
+      toast("揀 3–4 張只可以揀 1 個星星 POSE（二人＋三人合共），揀到 5 張或以上就任意揀", "warn");
       return;
     } else if (!addPick(n)) {
       return;
@@ -672,6 +790,7 @@
     step3Prompted = false;
     step4Prompted = false;
     POSES.forEach(function (p) { paintCard(p.n); });
+    POSES_3P.forEach(function (p) { paintCard(P3_BASE + p.n); });
     syncAll();
     save();
     toast("已清空 Wishlist");
@@ -912,9 +1031,11 @@
   function closeLightbox() { el.lightbox.classList.remove("is-open"); document.body.classList.remove("no-scroll"); }
   function stepLb(d) {
     if (lbCurrent === LIGHTBOX_CUSTOM) return;
-    var vis = isStar(lbCurrent)
-      ? visStars().map(function (p) { return STAR_BASE + p.n; })
-      : visPoses().map(function (p) { return p.n; });
+    var vis;
+    if (isP3Star(lbCurrent)) vis = STAR_3P.map(function (p) { return P3_STAR_BASE + p.n; });
+    else if (isP3(lbCurrent)) vis = POSES_3P.map(function (p) { return P3_BASE + p.n; });
+    else if (isStar(lbCurrent)) vis = visStars().map(function (p) { return STAR_BASE + p.n; });
+    else vis = visPoses().map(function (p) { return p.n; });
     if (!vis.length) return;
     var idx = vis.indexOf(lbCurrent);
     if (idx === -1) idx = 0;
@@ -1216,7 +1337,8 @@
         var c = customByKey(it.k);
         if (c && c.img) o.thumb = c.img;   // 自訂動作嘅相一齊同步俾同事
       } else {
-        o.kind = isStar(it.n) ? "star" : "pose";
+        o.kind = isP3Star(it.n) ? "p3star"
+          : (isStar(it.n) ? "star" : (isP3(it.n) ? "p3" : "pose"));
         var p = pose(it.n);
         if (p && p.thumb) o.thumb = p.thumb;
       }
@@ -1330,6 +1452,7 @@
   }
   function paintAllVotes() {
     POSES.forEach(function (p) { paintVote(p.n); });
+    POSES_3P.forEach(function (p) { paintVote(P3_BASE + p.n); });
     renderPopular();
   }
 
@@ -1372,12 +1495,28 @@
       .catch(function () {});
   }
 
+  var rankMode = "2p";   // 人氣榜：二人 / 三人 各自獨立計
+  function rankSource() {
+    return rankMode === "3p"
+      ? POSES_3P.map(function (p) { return P3_BASE + p.n; })
+      : POSES.map(function (p) { return p.n; });
+  }
+  function paintRankToggle() {
+    if (!el.rankToggle) return;
+    Array.prototype.forEach.call(el.rankToggle.querySelectorAll(".rank-tab"), function (b) {
+      var on = b.dataset.rank === rankMode;
+      b.classList.toggle("is-on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
   function renderPopular() {
     if (!el.popGrid) return;
-    var ranked = POSES.map(function (p) { return { n: p.n, c: votesOf(p.n) }; })
+    var src = rankSource();
+    var ranked = src.map(function (n) { return { n: n, c: votesOf(n) }; })
       .sort(function (a, b) { return b.c - a.c || a.n - b.n; })
       .slice(0, 12);
-    el.popTotal.textContent = POSES.reduce(function (sum, p) { return sum + votesOf(p.n); }, 0);
+    el.popTotal.textContent = src.reduce(function (sum, n) { return sum + votesOf(n); }, 0);
+    paintRankToggle();
 
     el.popGrid.innerHTML = "";
     if (!ranked.length || !ranked.some(function (r) { return r.c > 0; })) {
@@ -1411,6 +1550,14 @@
       vb.addEventListener("click", function (e) { e.stopPropagation(); castVote(r.n); });
       vb.addEventListener("keydown", function (e) { e.stopPropagation(); });
       el.popGrid.appendChild(card);
+    });
+  }
+  if (el.rankToggle) {
+    Array.prototype.forEach.call(el.rankToggle.querySelectorAll(".rank-tab"), function (btn) {
+      btn.addEventListener("click", function () {
+        rankMode = btn.dataset.rank === "3p" ? "3p" : "2p";
+        renderPopular();
+      });
     });
   }
 
@@ -2166,6 +2313,8 @@
     paintAnyCard();
     paintCustomCards();
     buildStarGrid();
+    buildP3Grid();
+    buildP3StarGrid();
   }
 
   function applyAllowed(list, starList) {
@@ -2175,6 +2324,7 @@
     /* 已揀但已經唔再開放嘅動作，要移出 Wishlist（自訂／女優隨意唔受影響） */
     var keep = state.picked.filter(function (it) {
       if (isCustom(it.n) || isAny(it.n)) return true;
+      if (isP3Star(it.n) || isP3(it.n)) return true;   // 三人動作暫時全部開放
       if (isStar(it.n)) return isStarAllowed(starIdx(it.n));
       return isAllowed(it.n);
     });
@@ -2222,6 +2372,8 @@
   renderCustomGrid();
   applySort();
   buildStarGrid();
+  buildP3Grid();
+  buildP3StarGrid();
   if (state.count) {
     Array.prototype.forEach.call(el.qtyChips.children, function (c) {
       c.classList.toggle("is-on", parseInt(c.dataset.q, 10) === state.count);
@@ -2231,6 +2383,7 @@
     el.pickSection.classList.remove("is-hidden");
   }
   POSES.forEach(function (p) { if (isPicked(p.n)) paintCard(p.n); });
+  POSES_3P.forEach(function (p) { if (isPicked(P3_BASE + p.n)) paintCard(P3_BASE + p.n); });
   syncAll();
   paintAllVotes();
   refreshVotes();

@@ -1,0 +1,61 @@
+// Auto-generated 3P trio pose manifest — 三人合照動作（獨立編號 001–030）
+// 來源：FInal/3P/3POSES（30）
+window.POSES_3P = [
+  { n: 1, thumb: "poses/3p/thumb/001.webp", full: "poses/3p/full/001.webp" },
+  { n: 2, thumb: "poses/3p/thumb/002.webp", full: "poses/3p/full/002.webp" },
+  { n: 3, thumb: "poses/3p/thumb/003.webp", full: "poses/3p/full/003.webp" },
+  { n: 4, thumb: "poses/3p/thumb/004.webp", full: "poses/3p/full/004.webp" },
+  { n: 5, thumb: "poses/3p/thumb/005.webp", full: "poses/3p/full/005.webp" },
+  { n: 6, thumb: "poses/3p/thumb/006.webp", full: "poses/3p/full/006.webp" },
+  { n: 7, thumb: "poses/3p/thumb/007.webp", full: "poses/3p/full/007.webp" },
+  { n: 8, thumb: "poses/3p/thumb/008.webp", full: "poses/3p/full/008.webp" },
+  { n: 9, thumb: "poses/3p/thumb/009.webp", full: "poses/3p/full/009.webp" },
+  { n: 10, thumb: "poses/3p/thumb/010.webp", full: "poses/3p/full/010.webp" },
+  { n: 11, thumb: "poses/3p/thumb/011.webp", full: "poses/3p/full/011.webp" },
+  { n: 12, thumb: "poses/3p/thumb/012.webp", full: "poses/3p/full/012.webp" },
+  { n: 13, thumb: "poses/3p/thumb/013.webp", full: "poses/3p/full/013.webp" },
+  { n: 14, thumb: "poses/3p/thumb/014.webp", full: "poses/3p/full/014.webp" },
+  { n: 15, thumb: "poses/3p/thumb/015.webp", full: "poses/3p/full/015.webp" },
+  { n: 16, thumb: "poses/3p/thumb/016.webp", full: "poses/3p/full/016.webp" },
+  { n: 17, thumb: "poses/3p/thumb/017.webp", full: "poses/3p/full/017.webp" },
+  { n: 18, thumb: "poses/3p/thumb/018.webp", full: "poses/3p/full/018.webp" },
+  { n: 19, thumb: "poses/3p/thumb/019.webp", full: "poses/3p/full/019.webp" },
+  { n: 20, thumb: "poses/3p/thumb/020.webp", full: "poses/3p/full/020.webp" },
+  { n: 21, thumb: "poses/3p/thumb/021.webp", full: "poses/3p/full/021.webp" },
+  { n: 22, thumb: "poses/3p/thumb/022.webp", full: "poses/3p/full/022.webp" },
+  { n: 23, thumb: "poses/3p/thumb/023.webp", full: "poses/3p/full/023.webp" },
+  { n: 24, thumb: "poses/3p/thumb/024.webp", full: "poses/3p/full/024.webp" },
+  { n: 25, thumb: "poses/3p/thumb/025.webp", full: "poses/3p/full/025.webp" },
+  { n: 26, thumb: "poses/3p/thumb/026.webp", full: "poses/3p/full/026.webp" },
+  { n: 27, thumb: "poses/3p/thumb/027.webp", full: "poses/3p/full/027.webp" },
+  { n: 28, thumb: "poses/3p/thumb/028.webp", full: "poses/3p/full/028.webp" },
+  { n: 29, thumb: "poses/3p/thumb/029.webp", full: "poses/3p/full/029.webp" },
+  { n: 30, thumb: "poses/3p/thumb/030.webp", full: "poses/3p/full/030.webp" }
+];
+
+// Auto-generated 3P star pose manifest — 3P STAR POSE（獨立編號 001–022）
+// 來源：FInal/3P/SSR3POSES（22）
+window.STAR_POSES_3P = [
+  { n: 1, thumb: "poses/3p/star/thumb/001.webp", full: "poses/3p/star/full/001.webp" },
+  { n: 2, thumb: "poses/3p/star/thumb/002.webp", full: "poses/3p/star/full/002.webp" },
+  { n: 3, thumb: "poses/3p/star/thumb/003.webp", full: "poses/3p/star/full/003.webp" },
+  { n: 4, thumb: "poses/3p/star/thumb/004.webp", full: "poses/3p/star/full/004.webp" },
+  { n: 5, thumb: "poses/3p/star/thumb/005.webp", full: "poses/3p/star/full/005.webp" },
+  { n: 6, thumb: "poses/3p/star/thumb/006.webp", full: "poses/3p/star/full/006.webp" },
+  { n: 7, thumb: "poses/3p/star/thumb/007.webp", full: "poses/3p/star/full/007.webp" },
+  { n: 8, thumb: "poses/3p/star/thumb/008.webp", full: "poses/3p/star/full/008.webp" },
+  { n: 9, thumb: "poses/3p/star/thumb/009.webp", full: "poses/3p/star/full/009.webp" },
+  { n: 10, thumb: "poses/3p/star/thumb/010.webp", full: "poses/3p/star/full/010.webp" },
+  { n: 11, thumb: "poses/3p/star/thumb/011.webp", full: "poses/3p/star/full/011.webp" },
+  { n: 12, thumb: "poses/3p/star/thumb/012.webp", full: "poses/3p/star/full/012.webp" },
+  { n: 13, thumb: "poses/3p/star/thumb/013.webp", full: "poses/3p/star/full/013.webp" },
+  { n: 14, thumb: "poses/3p/star/thumb/014.webp", full: "poses/3p/star/full/014.webp" },
+  { n: 15, thumb: "poses/3p/star/thumb/015.webp", full: "poses/3p/star/full/015.webp" },
+  { n: 16, thumb: "poses/3p/star/thumb/016.webp", full: "poses/3p/star/full/016.webp" },
+  { n: 17, thumb: "poses/3p/star/thumb/017.webp", full: "poses/3p/star/full/017.webp" },
+  { n: 18, thumb: "poses/3p/star/thumb/018.webp", full: "poses/3p/star/full/018.webp" },
+  { n: 19, thumb: "poses/3p/star/thumb/019.webp", full: "poses/3p/star/full/019.webp" },
+  { n: 20, thumb: "poses/3p/star/thumb/020.webp", full: "poses/3p/star/full/020.webp" },
+  { n: 21, thumb: "poses/3p/star/thumb/021.webp", full: "poses/3p/star/full/021.webp" },
+  { n: 22, thumb: "poses/3p/star/thumb/022.webp", full: "poses/3p/star/full/022.webp" }
+];

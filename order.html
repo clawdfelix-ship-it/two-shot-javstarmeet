@@ -158,6 +158,12 @@
     }
     .item .cap small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; letter-spacing: 0.04em; }
     .item.is-custom .cap { color: var(--gold-soft); }
+    /* 三人合照：青綠標記 */
+    .item.is-3p { border-color: rgba(127, 216, 208, 0.35); }
+    .item.is-3p .num {
+      color: #0d2320; background: linear-gradient(160deg, #bff5ee, #4fc3b6 60%, #2f8f88);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+    }
 
     .state {
       margin-top: 40px; text-align: center; color: var(--muted);
@@ -305,7 +311,7 @@
         var kind = it.kind || "pose";
         var badge = kind === "custom" ? "自訂動作" : (it.label || "");
         var media;
-        if (it.thumb && (kind === "pose" || kind === "star" || kind === "custom")) {
+        if (it.thumb && (kind === "pose" || kind === "star" || kind === "custom" || kind === "p3" || kind === "p3star")) {
           var src = esc(it.thumb);
           media = '<img src="' + src + '" loading="lazy" decoding="async" alt="' + esc(it.label) + '" onerror="this.replaceWith(Object.assign(document.createElement(\'span\'),{className:\'art\',textContent:\'?\'}))">';
         } else {
@@ -317,7 +323,9 @@
         var badgeHtml = badge ? '<span class="num">' + esc(badge) + "</span>" : "";
         var shotKey = (it.shot === "phone" || it.shot === "polaroid") ? it.shot : "";
         var shotHtml = '<span class="shot ' + (shotKey || "other") + '">' + shotText(shotKey) + "</span>";
-        return '<figure class="item' + (kind === "custom" ? " is-custom" : "") + '">' +
+        var cls = "item" + (kind === "custom" ? " is-custom" : "")
+          + (kind === "p3" || kind === "p3star" ? " is-3p" : "");
+        return '<figure class="' + cls + '">' +
           badgeHtml + shotHtml + media + cap +
         "</figure>";
       }

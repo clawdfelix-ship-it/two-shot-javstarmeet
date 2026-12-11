@@ -698,6 +698,22 @@ main {
 .card-star .card-tag em { color: var(--gold); }
 .card-star .card-tag b { font-size: 17px; }
 
+/* 三人合照卡：青綠 accent，同二人卡一眼分得開 */
+.card-p3 { border-color: rgba(127, 216, 208, 0.22); }
+.card-p3:hover { border-color: rgba(127, 216, 208, 0.55); box-shadow: 0 16px 34px rgba(20, 80, 76, 0.5); }
+.card-p3::before {
+  content: "";
+  position: absolute; left: 0; right: 0; top: 0; height: 3px;
+  z-index: 3;
+  background: linear-gradient(90deg, #2f8f88, #7fd8d0);
+}
+.card-p3 .card-tag em { color: #7fd8d0; }
+.card-p3 .card-tag b { color: #d6fbf7; }
+.card-p3.card.is-picked { border-color: #7fd8d0; box-shadow: 0 0 0 2px #7fd8d0, 0 14px 34px rgba(127, 216, 208, 0.28); }
+
+/* 三人星星區：底色再深少少，同二人星星區分 */
+.p3-star-zone { background: linear-gradient(180deg, rgba(47, 143, 136, 0.05), transparent 70%); border-radius: 14px; padding-left: 14px; padding-right: 14px; }
+
 .pose-any-art {
   display: grid; place-items: center;
   width: 100%; aspect-ratio: 2 / 3;
@@ -1043,6 +1059,35 @@ body.view-suggest #pickSection { display: none; }
 
 /* popularity leaderboard ------------------------------------- */
 .rank-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+
+/* 人氣榜 · 二人／三人 切換 */
+.rank-toggle {
+  display: inline-flex;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+}
+.rank-tab {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 7px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  transition: color .16s, background .16s;
+}
+.rank-tab:hover { color: var(--text); }
+.rank-tab.is-on {
+  color: #180a0e;
+  background: linear-gradient(160deg, var(--gold-soft), var(--gold));
+}
 .rank-card {
   position: relative;
   border-radius: var(--radius);

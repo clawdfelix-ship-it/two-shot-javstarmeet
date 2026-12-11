@@ -55,7 +55,7 @@ module.exports = async function handler(req, res) {
       var body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
       var n = parseInt(body.n, 10);
       var up = body.action !== "down";
-      if (!Number.isInteger(n) || n < 1 || n > 999) {
+      if (!Number.isInteger(n) || n < 1 || n > 3999) {
         return res.status(400).json({ ok: false, error: "bad_pose" });
       }
 
