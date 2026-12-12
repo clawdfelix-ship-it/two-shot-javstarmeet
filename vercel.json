@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/r/:t", "destination": "/review.html" }
+  ]
+}

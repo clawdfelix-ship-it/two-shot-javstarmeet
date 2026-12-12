@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8" />
+  <base href="/" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>JAVStarMeet · ポーズ審査（動作審批）</title>
   <meta name="robots" content="noindex, nofollow" />
@@ -257,6 +258,9 @@
     var saveBtnHtml = saveBtnEl ? saveBtnEl.innerHTML : "保存";
 
     var token = (function () {
+      /* 短網址：/r/<token>（經 vercel.json rewrite 去 review.html） */
+      var pm = /^\/r\/([^\/?#]+)\/?$/.exec(location.pathname);
+      if (pm) return decodeURIComponent(pm[1]).trim();
       var q = new URLSearchParams(location.search).get("t");
       if (q) return q.trim();
       var h = location.hash.replace(/^#/, "");

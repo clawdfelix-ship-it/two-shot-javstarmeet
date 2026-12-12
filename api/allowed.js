@@ -64,7 +64,15 @@ function eq(a, b) {
 function isAdmin(tok) { return !!tok && !!ADMIN_TOKEN && eq(tok, ADMIN_TOKEN); }
 
 function rid() { return "s" + Date.now().toString(36) + crypto.randomBytes(2).toString("hex"); }
-function rtoken() { return "rv_" + crypto.randomBytes(16).toString("hex"); }
+
+/* 短 review token：rv_ + 10 個 base62 字元（約 59 bits 熵），令連結短啲 */
+var B62 = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+function rtoken() {
+  var b = crypto.randomBytes(10);
+  var out = "rv_";
+  for (var i = 0; i < 10; i++) out += B62.charAt(b[i] % 62);
+  return out;
+}
 
 function cleanList(arr) {
   if (!Array.isArray(arr)) return null;
@@ -158,7 +166,7 @@ function starOut(s, base, activeId) {
     allowedStar3: Array.isArray(s.allowedStar3) ? s.allowedStar3 : null,
     count: list ? list.length : null,
     active: s.id === activeId,
-    link: base ? base + "/review.html?t=" + encodeURIComponent(s.token) : "",
+    link: base ? base + "/r/" + encodeURIComponent(s.token) : "",
   };
 }
 
@@ -262,7 +270,9 @@ module.exports = async function handler(req, res) {
         var name = String(body.name || "").trim().slice(0, 40);
         if (!name) return res.status(400).json({ ok: false, error: "bad_name" });
         var nid = rid();
-        stars[nid] = { id: nid, name: name, token: rtoken(), allowed: null, ts: Date.now(), by: "admin" };
+        var ntk = rtoken();
+        while (findByToken(stars, ntk)) ntk = rtoken();
+        stars[nid] = { id: nid, name: name, token: ntk, allowed: null, ts: Date.now(), by: "admin" };
         await saveStars(stars);
         var act0 = await getActive();
         return res.status(200).json({
