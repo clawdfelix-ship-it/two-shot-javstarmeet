@@ -91,6 +91,23 @@
     .rv-subhead p .zh { display: block; font-size: .92em; margin-top: 1px; }
     .rv-bar-sub { position: static; margin-bottom: 12px; }
     .rv-card.rv-star .rv-tag { background: rgba(216,178,108,.88); color: #1b1406; letter-spacing: .1em; }
+
+    /* ---- 放大圖（lightbox）---- */
+    .rv-card .rv-zoom {
+      position: absolute; top: 8px; left: 8px; z-index: 2;
+      width: 28px; height: 28px; padding: 0;
+      -webkit-appearance: none; appearance: none;
+      display: grid; place-items: center;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,.3);
+      background: rgba(8,8,10,.55);
+      backdrop-filter: blur(6px);
+      cursor: pointer;
+      opacity: .78;
+      transition: opacity .2s, background .2s;
+    }
+    .rv-card .rv-zoom:hover { opacity: 1; background: rgba(8,8,10,.85); }
+    .rv-card .rv-zoom svg { width: 15px; height: 15px; stroke: #fff; fill: none; stroke-width: 1.8; }
   </style>
 </head>
 <body>
@@ -201,6 +218,15 @@
     <button class="btn btn-primary" id="rvSave" type="button">保存<span class="zh" lang="zh-HK">儲存</span></button>
   </div>
 
+  <!-- 放大圖 -->
+  <div class="overlay lightbox" id="rvLightbox" aria-hidden="true">
+    <figure class="lb-figure">
+      <img id="rvLbImg" alt="" />
+      <figcaption id="rvLbCap"></figcaption>
+    </figure>
+    <button class="icon-btn lb-close" id="rvLbClose" type="button" aria-label="關閉">✕</button>
+  </div>
+
   <script src="poses.js"></script>
   <script src="stars.js"></script>
   <script src="poses3p.js"></script>
@@ -244,6 +270,34 @@
     var p3StarChosen = {}; // 三人星星 n (1..) -> true
     var canEdit = false;
 
+    /* ---- 放大圖（lightbox）---- */
+    var ZOOM_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>';
+    var lbEl = $("rvLightbox"), lbImgEl = $("rvLbImg"), lbCapEl = $("rvLbCap"), lbCloseEl = $("rvLbClose");
+
+    function openLb(src, cap) {
+      lbImgEl.src = src;
+      lbCapEl.textContent = cap || "";
+      lbEl.classList.add("is-open");
+      document.body.classList.add("no-scroll");
+    }
+    function closeLb() {
+      lbEl.classList.remove("is-open");
+      document.body.classList.remove("no-scroll");
+    }
+    function attachZoom(card, src, cap) {
+      var z = card.querySelector(".rv-zoom");
+      if (!z) return;
+      z.addEventListener("click", function (e) { e.stopPropagation(); openLb(src, cap); });
+      z.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); e.preventDefault(); openLb(src, cap); }
+      });
+    }
+    lbCloseEl.addEventListener("click", closeLb);
+    lbEl.addEventListener("click", function (e) { if (e.target === lbEl) closeLb(); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && lbEl.classList.contains("is-open")) closeLb();
+    });
+
     /* 日文為主 · 中文為副：同一行／同一區塊顯示雙語 */
     function bi(ja, zh) {
       return '<span class="ja" lang="ja">' + (ja || "") + '</span>' +
@@ -282,12 +336,14 @@
         c.setAttribute("tabindex", "0");
         c.innerHTML =
           '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="POSE ' + p.n + '">' +
+          '<button class="rv-zoom" type="button" aria-label="睇大圖">' + ZOOM_SVG + "</button>" +
           '<span class="rv-box">\u2713</span>' +
           '<span class="rv-tag">POSE ' + String(p.n).padStart(3, "0") + "</span>";
         c.addEventListener("click", function () { toggle(p.n); });
         c.addEventListener("keydown", function (e) {
           if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(p.n); }
         });
+        attachZoom(c, p.full, "POSE " + String(p.n).padStart(3, "0"));
         frag.appendChild(c);
       });
       gridEl.appendChild(frag);
@@ -352,12 +408,14 @@
         c.setAttribute("tabindex", "0");
         c.innerHTML =
           '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="STAR POSE ' + p.n + '">' +
+          '<button class="rv-zoom" type="button" aria-label="睇大圖">' + ZOOM_SVG + "</button>" +
           '<span class="rv-box">\u2713</span>' +
           '<span class="rv-tag">\u2605 ' + String(p.n).padStart(3, "0") + "</span>";
         c.addEventListener("click", function () { toggleStar(p.n); });
         c.addEventListener("keydown", function (e) {
           if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleStar(p.n); }
         });
+        attachZoom(c, p.full, "\u2605 " + String(p.n).padStart(3, "0"));
         frag.appendChild(c);
       });
       starGridEl.appendChild(frag);
@@ -416,12 +474,14 @@
         c.setAttribute("tabindex", "0");
         c.innerHTML =
           '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="TRIO POSE ' + p.n + '">' +
+          '<button class="rv-zoom" type="button" aria-label="睇大圖">' + ZOOM_SVG + "</button>" +
           '<span class="rv-box">\u2713</span>' +
           '<span class="rv-tag">TRIO ' + String(p.n).padStart(3, "0") + "</span>";
         c.addEventListener("click", function () { toggleP3(p.n); });
         c.addEventListener("keydown", function (e) {
           if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleP3(p.n); }
         });
+        attachZoom(c, p.full, "TRIO " + String(p.n).padStart(3, "0"));
         frag.appendChild(c);
       });
       p3GridEl.appendChild(frag);
@@ -480,12 +540,14 @@
         c.setAttribute("tabindex", "0");
         c.innerHTML =
           '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="TRIO STAR POSE ' + p.n + '">' +
+          '<button class="rv-zoom" type="button" aria-label="睇大圖">' + ZOOM_SVG + "</button>" +
           '<span class="rv-box">\u2713</span>' +
           '<span class="rv-tag">\u2605 3 ' + String(p.n).padStart(3, "0") + "</span>";
         c.addEventListener("click", function () { toggleP3Star(p.n); });
         c.addEventListener("keydown", function (e) {
           if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleP3Star(p.n); }
         });
+        attachZoom(c, p.full, "\u2605 3 " + String(p.n).padStart(3, "0"));
         frag.appendChild(c);
       });
       p3StarGridEl.appendChild(frag);
