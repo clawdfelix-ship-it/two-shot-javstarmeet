@@ -343,6 +343,29 @@ main {
 }
 .step-tip b { color: var(--gold-soft); font-weight: 700; }
 
+/* 已審批提示（女優啟用後喺前端顯示）------------------------------ */
+.approve-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: -6px auto 18px;
+  max-width: 620px;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+  background: rgba(94, 214, 164, .10);
+  border: 1px solid rgba(94, 214, 164, .34);
+  color: #a9f3d3;
+}
+.approve-note svg {
+  width: 16px; height: 16px; flex: 0 0 auto;
+  fill: none; stroke: var(--ok); stroke-width: 2.4;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+
 /* buttons ---------------------------------------------------- */
 .btn {
   display: inline-flex;

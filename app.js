@@ -31,6 +31,7 @@
     wishBtn: $("wishBtn"), wishCount: $("wishCount"),
     qtyChips: $("qtyChips"), startBtn: $("startBtn"), qtyHint: $("qtyHint"), qtySection: $("qtySection"),
     pickSection: $("pickSection"), poseGrid: $("poseGrid"), sortBar: $("sortBar"),
+    approveNote: $("approveNote"),
     starZone: $("starZone"), starGrid: $("starGrid"), starZoneNote: $("starZoneNote"),
     p3Zone: $("p3Zone"), p3Grid: $("p3Grid"), p3Count: $("p3Count"),
     p3StarZone: $("p3StarZone"), p3StarGrid: $("p3StarGrid"), p3StarZoneNote: $("p3StarZoneNote"),
@@ -2512,6 +2513,7 @@
           adoptStars(o);
           curStarId = "";
           if (activeStar && activeStar.id === s.id) applyAllowed(null, null, null, null);
+          setApproveNote(!!o.d.active);
           paintAlAll();
           toast("已刪除「" + s.name + "」", "gold");
         } else alErr(o);
@@ -2537,6 +2539,7 @@
           alStarSet3 = slist3.slice();
           paintAlAll();
           if (activeStar && activeStar.id === s.id) applyAllowed(alSet, alStarSet, alSet3, alStarSet3);
+          setApproveNote(!!o.d.active);
           toast("已儲存「" + s.name + "」嘅組合 \u2713", "gold");
         } else alErr(o);
       });
@@ -2552,6 +2555,7 @@
         if (o.d && o.d.ok) {
           adoptStars(o);
           applyAllowed(o.d.allowed, o.d.allowedStar, o.d.allowed3, o.d.allowedStar3);
+          setApproveNote(!!o.d.active);
           paintAlAll();
           toast(isCur ? "已停用（客人見到全部動作）" : ("已啟用「" + s.name + "」\u2713 客人嗰邊已更新"), "gold");
         } else alErr(o);
@@ -2654,10 +2658,15 @@
     save();
   }
 
+  /* 女優已啟用 → 前端顯示「以下動作已經審批，活動當日可用」 */
+  function setApproveNote(on) {
+    if (el.approveNote) el.approveNote.classList.toggle("is-hidden", !on);
+  }
+
   function loadAllowed() {
     fetch(API_ALLOWED)
       .then(function (r) { return r.json(); })
-      .then(function (d) { if (d && d.ok) { applyAllowed(d.allowed, d.allowedStar, d.allowed3, d.allowedStar3); applyEvent(d.event); } })
+      .then(function (d) { if (d && d.ok) { applyAllowed(d.allowed, d.allowedStar, d.allowed3, d.allowedStar3); applyEvent(d.event); setApproveNote(!!d.active); } })
       .catch(function () {});
   }
 
