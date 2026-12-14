@@ -2670,6 +2670,40 @@
       .catch(function () {});
   }
 
+  /* ---- 公佈倒數彈窗（#revealGate）---- */
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function startRevealGate() {
+    if (!document.documentElement.classList.contains("gate-on")) return;
+    var at = (function () {
+      var m = document.querySelector('meta[name="reveal-at"]');
+      var t = m ? Date.parse(m.content) : NaN;
+      return isNaN(t) ? 0 : t;
+    })();
+    var box = {
+      d: $("cdD"), h: $("cdH"), m: $("cdM"), s: $("cdS")
+    };
+    var close = function () {
+      document.documentElement.classList.remove("gate-on");
+      var g = $("revealGate");
+      if (g) g.parentNode.removeChild(g);
+    };
+    var tick = function () {
+      var left = at - Date.now();
+      if (!at || left <= 0) { close(); return true; }
+      var d = Math.floor(left / 86400000);
+      var h = Math.floor(left / 3600000) % 24;
+      var m = Math.floor(left / 60000) % 60;
+      var s = Math.floor(left / 1000) % 60;
+      if (box.d) box.d.textContent = d;
+      if (box.h) box.h.textContent = pad2(h);
+      if (box.m) box.m.textContent = pad2(m);
+      if (box.s) box.s.textContent = pad2(s);
+      return false;
+    };
+    if (tick()) return;
+    var timer = setInterval(function () { if (tick()) clearInterval(timer); }, 1000);
+  }
+
   /* ---- boot ---- */
   load();
   loadVoteLocal();
@@ -2695,11 +2729,12 @@
   paintAllVotes();
   refreshVotes();
   loadAllowed();
+  startRevealGate();
 
   var bootView = viewFromHash();
   if (bootView !== "pick") {
     showView(bootView);
-  } else if (!state.count) {
+  } else if (!state.count && !document.documentElement.classList.contains("gate-on")) {
     /* 一入網站即彈第一步提示：先揀要影幾多張 */
     openStepModal(1, "先揀你想影幾多張",
       "揀好張數，就可以逐張揀動作。",

@@ -13,6 +13,19 @@
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 
+  <!-- 公佈倒數 · 未到公佈時間擋住全站（admin 可繞過）-------------- -->
+  <meta name="reveal-at" content="2026-12-18T00:00:00+08:00" />
+  <script>
+    (function () {
+      try {
+        var at = Date.parse(document.querySelector('meta[name="reveal-at"]').content);
+        var admin = false;
+        try { admin = !!localStorage.getItem("javstar_admin_token"); } catch (e) {}
+        if (!admin && at && Date.now() < at) document.documentElement.classList.add("gate-on");
+      } catch (e) {}
+    })();
+  </script>
+
   <!-- Google Analytics 4 (G-5LPXP2ZM6B) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-5LPXP2ZM6B"></script>
   <script>
@@ -24,6 +37,24 @@
 </head>
 <body>
   <div class="bg-glow" aria-hidden="true"></div>
+
+  <!-- 公佈倒數彈窗 · 未到公佈時間擋住全站 ------------------------ -->
+  <div class="overlay reveal-overlay" id="revealGate">
+    <div class="reveal-box" role="dialog" aria-modal="true" aria-labelledby="revealTitle" aria-describedby="revealMsg">
+      <span class="reveal-tag">COMING SOON</span>
+      <h3 id="revealTitle">女優審批中</h3>
+      <p class="reveal-msg" id="revealMsg">星期五揭曉</p>
+      <div class="reveal-count" id="revealCount">
+        <div class="reveal-unit"><b id="cdD">--</b><span>日</span></div>
+        <div class="reveal-sep">:</div>
+        <div class="reveal-unit"><b id="cdH">--</b><span>時</span></div>
+        <div class="reveal-sep">:</div>
+        <div class="reveal-unit"><b id="cdM">--</b><span>分</span></div>
+        <div class="reveal-sep">:</div>
+        <div class="reveal-unit"><b id="cdS">--</b><span>秒</span></div>
+      </div>
+    </div>
+  </div>
 
   <header class="topbar">
     <button class="brand" id="brandHome" type="button" aria-label="返主頁">
