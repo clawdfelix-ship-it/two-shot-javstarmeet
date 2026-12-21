@@ -30,10 +30,12 @@ var crypto = require("crypto");
 var KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 var KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 var ADMIN_TOKEN = process.env.ADMIN_TOKEN || "";
+var CHECKIN_API_BASE = process.env.CHECKIN_API_BASE || "";
 
 var KEY_STARS = "jvm:stars";
 var KEY_ACTIVE = "jvm:active";
 var KEY_EVENT = "jvm:event";
+var KEY_CHECKIN = "jvm:checkin_event";
 
 async function redis(command) {
   var r = await fetch(KV_URL, {
@@ -146,6 +148,16 @@ async function getEvent() {
   } catch (e) { return null; }
 }
 
+/* Check-in 活動代號（Two Shot 查合照券用）；只接受安全字元 */
+function cleanCheckinEvent(body) {
+  var k = String((body && body.event_key) || "").trim().slice(0, 40);
+  return /^[a-z0-9_-]{1,40}$/.test(k) ? k : "";
+}
+async function getCheckinEvent() {
+  var v = await redis(["GET", KEY_CHECKIN]);
+  return v ? String(v) : "";
+}
+
 function findByToken(stars, tok) {
   if (!tok) return null;
   var ids = Object.keys(stars);
@@ -195,6 +207,7 @@ module.exports = async function handler(req, res) {
       var active = await getActive();
       var cur = active && stars[active] ? stars[active] : null;
       var ev = await getEvent();
+      var ckEvent = await getCheckinEvent();
       var out = {
         ok: true,
         allowed: cur ? (Array.isArray(cur.allowed) ? cur.allowed : null) : null,
@@ -205,6 +218,7 @@ module.exports = async function handler(req, res) {
         canEdit: !!(admin || self),
         active: cur ? { id: cur.id, name: cur.name } : null,
         event: ev,
+        checkin: { apiBase: CHECKIN_API_BASE, eventKey: ckEvent },
       };
       if (admin) {
         var base = baseUrl(req);
@@ -346,6 +360,18 @@ module.exports = async function handler(req, res) {
       if (action === "clearEvent") {
         await redis(["DEL", KEY_EVENT]);
         return res.status(200).json({ ok: true, event: null });
+      }
+
+      if (action === "setCheckinEvent") {
+        var ck = cleanCheckinEvent(body);
+        if (!ck) return res.status(400).json({ ok: false, error: "bad_event_key" });
+        await redis(["SET", KEY_CHECKIN, ck]);
+        return res.status(200).json({ ok: true, checkin: { apiBase: CHECKIN_API_BASE, eventKey: ck } });
+      }
+
+      if (action === "clearCheckinEvent") {
+        await redis(["DEL", KEY_CHECKIN]);
+        return res.status(200).json({ ok: true, checkin: { apiBase: CHECKIN_API_BASE, eventKey: "" } });
       }
 
       if (Array.isArray(body.allowed) || Array.isArray(body.allowedStar) ||
