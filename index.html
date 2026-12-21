@@ -97,8 +97,21 @@
       <button class="step" type="button" data-step-num="4" aria-label="4 確認"><i>04</i><span>確認</span></button>
     </nav>
 
+    <!-- STEP 0 : PHONE VERIFY -->
+    <section class="panel" id="phoneSection">
+      <div class="panel-head">
+        <h2>先輸入你嘅電話號碼</h2>
+        <p>我哋會對返你買咗幾多張合照券，用嚟決定你可以揀幾多張動作。</p>
+      </div>
+      <div class="panel-cta">
+        <input class="sug-input" id="phoneInput" type="tel" inputmode="numeric" autocomplete="tel" placeholder="例如 91234567" maxlength="20" />
+        <button class="btn btn-primary" id="phoneBtn" type="button">查核</button>
+      </div>
+      <p class="hint" id="phoneHint">輸入買券時用嘅電話號碼</p>
+    </section>
+
     <!-- STEP 1 : QUANTITY -->
-    <section class="panel" id="qtySection">
+    <section class="panel is-hidden" id="qtySection">
       <div class="panel-head">
         <h2>先定你想影幾多張</h2>
         <p>每張相揀一個動作。</p>
