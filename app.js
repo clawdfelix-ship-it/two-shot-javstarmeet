@@ -17,6 +17,7 @@
   var P3_BASE = 2000;                       // 三人動作內部編號 = P3_BASE + 索引（2001..）
   var P3_STAR_BASE = 3000;                  // 三人星星內部編號 = P3_STAR_BASE + 索引（3001..）
   var MAX_QTY = 12;
+  var PREVIEW_PHONE = "95713359";   // 未買合照券示範號碼：唔查 DB，開放任揀數量
   var STORE_KEY = "javstar_pose_picker_v1";
 
   var state = { count: 0, picked: [], shot: {}, star: {}, custom: [], seq: 1, phone: "", allowance: 0 };
@@ -354,7 +355,11 @@
       el.qtyHint.textContent = "已選 " + state.count + " 張";
       el.pickSection.classList.remove("is-hidden");
     }
-    if (el.phoneHint) el.phoneHint.textContent = "你有 " + state.allowance + " 張合照券";
+    if (el.phoneHint) {
+      el.phoneHint.textContent = (state.phone === PREVIEW_PHONE)
+        ? "示範模式 · 可任揀數量"
+        : "你有 " + state.allowance + " 張合照券";
+    }
   }
 
   /* 未驗證 → 只顯示電話格；已驗證 → 顯示數量格 */
@@ -371,6 +376,15 @@
     var digits = (el.phoneInput.value || "").replace(/\D/g, "");
     if (digits.length < 6) {
       if (el.phoneHint) el.phoneHint.textContent = "請輸入有效嘅電話號碼";
+      return;
+    }
+    /* 示範號碼：未買券都睇得到動作，任揀數量（唔查 DB） */
+    if (digits === PREVIEW_PHONE) {
+      state.phone = digits;
+      state.allowance = MAX_QTY;
+      applyVerifiedUI();
+      save();
+      if (el.qtySection) el.qtySection.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
     if (!checkinConfig.eventKey) {
@@ -2833,7 +2847,7 @@
         });
     } else {
       openStepModal(1, "先輸入電話號碼",
-        "我哋會對返你買咗幾多張合照券，決定你可揀幾多張。",
+        "我哋會對返你買咗幾多張合照券，決定你可揀幾多張。未買券可填 95713359 睇示範。",
         "去輸入", function () {
           if (el.phoneSection) el.phoneSection.scrollIntoView({ behavior: "smooth", block: "start" });
         });

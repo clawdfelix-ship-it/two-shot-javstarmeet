@@ -331,6 +331,19 @@ main {
 .hint { color: var(--muted-2); font-size: 12.5px; }
 .hint.is-ok { color: var(--gold-soft); }
 
+/* 未買券示範提示（填示範號碼睇動作） */
+.preview-note {
+  margin: 10px 0 0;
+  padding: 9px 14px;
+  border: 1px dashed rgba(216, 178, 108, 0.4);
+  border-radius: 12px;
+  background: rgba(216, 178, 108, 0.06);
+  color: var(--gold-soft);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.preview-note b { color: var(--gold); font-weight: 700; letter-spacing: 0.02em; }
+
 /* 每步提示訊息（引導客人一步一步完成）--------------------- */
 .step-tip {
   margin: -8px auto 20px;
