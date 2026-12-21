@@ -19,7 +19,8 @@
   var MAX_QTY = 12;
   var STORE_KEY = "javstar_pose_picker_v1";
 
-  var state = { count: 0, picked: [], shot: {}, star: {}, custom: [], seq: 1 };
+  var state = { count: 0, picked: [], shot: {}, star: {}, custom: [], seq: 1, phone: "", allowance: 0 };
+  var checkinConfig = { apiBase: "", eventKey: "" };
   var MAX_CUSTOM = 6;
   var ANY_N = 0;                 // 「女優隨意」專用編號（唔屬於 1–80）
   var CUSTOM_N = -1;             // 「自訂動作」專用編號
@@ -30,6 +31,7 @@
     brandHome: $("brandHome"),
     wishBtn: $("wishBtn"), wishCount: $("wishCount"),
     qtyChips: $("qtyChips"), startBtn: $("startBtn"), qtyHint: $("qtyHint"), qtySection: $("qtySection"),
+    phoneSection: $("phoneSection"), phoneInput: $("phoneInput"), phoneBtn: $("phoneBtn"), phoneHint: $("phoneHint"),
     pickSection: $("pickSection"), poseGrid: $("poseGrid"), sortBar: $("sortBar"),
     approveNote: $("approveNote"),
     starZone: $("starZone"), starGrid: $("starGrid"), starZoneNote: $("starZoneNote"),
@@ -283,6 +285,8 @@
       if (!s || typeof s !== "object") return;
       if (typeof s.count === "number") state.count = Math.min(Math.max(0, s.count), MAX_QTY);
       if (typeof s.seq === "number" && s.seq > 0) state.seq = s.seq;
+      if (typeof s.phone === "string") state.phone = s.phone.replace(/\D/g, "").slice(0, 20);
+      if (typeof s.allowance === "number" && s.allowance >= 0) state.allowance = Math.min(s.allowance, 999);
 
       /* 自訂動作相片庫（要先載入，揀選清單先可以對返 key） */
       if (Array.isArray(s.custom)) {
@@ -326,6 +330,91 @@
       t.classList.add("is-out");
       setTimeout(function () { t.remove(); }, 320);
     }, 2600);
+  }
+
+  /* ---- STEP 0 : phone verify ---- */
+  function applyCheckin(cfg) {
+    if (!cfg || typeof cfg !== "object") return;
+    if (typeof cfg.apiBase === "string") checkinConfig.apiBase = cfg.apiBase.replace(/\/+$/, "");
+    if (typeof cfg.eventKey === "string") checkinConfig.eventKey = cfg.eventKey;
+  }
+
+  /* 已驗證 → 顯示「定數量」步驟，chips 上限 = min(合照券張數, MAX_QTY) */
+  function applyVerifiedUI() {
+    var max = Math.min(state.allowance, MAX_QTY);
+    buildChips(max);
+    if (state.count > max) state.count = 0;
+    Array.prototype.forEach.call(el.qtyChips.children, function (c) {
+      c.classList.toggle("is-on", parseInt(c.dataset.q, 10) === state.count);
+    });
+    if (el.phoneSection) el.phoneSection.classList.add("is-hidden");
+    if (el.qtySection) el.qtySection.classList.remove("is-hidden");
+    if (state.count) {
+      el.startBtn.disabled = false;
+      el.qtyHint.textContent = "已選 " + state.count + " 張";
+      el.pickSection.classList.remove("is-hidden");
+    }
+    if (el.phoneHint) el.phoneHint.textContent = "你有 " + state.allowance + " 張合照券";
+  }
+
+  /* 未驗證 → 只顯示電話格；已驗證 → 顯示數量格 */
+  function updatePhoneGate() {
+    if (state.allowance > 0 && state.phone) {
+      applyVerifiedUI();
+    } else {
+      if (el.phoneSection) el.phoneSection.classList.remove("is-hidden");
+      if (el.qtySection) el.qtySection.classList.add("is-hidden");
+    }
+  }
+
+  function verifyPhone() {
+    var digits = (el.phoneInput.value || "").replace(/\D/g, "");
+    if (digits.length < 6) {
+      if (el.phoneHint) el.phoneHint.textContent = "請輸入有效嘅電話號碼";
+      return;
+    }
+    if (!checkinConfig.eventKey) {
+      if (el.phoneHint) el.phoneHint.textContent = "未設定活動，請搵職員";
+      return;
+    }
+    if (el.phoneBtn) el.phoneBtn.disabled = true;
+    if (el.phoneHint) el.phoneHint.textContent = "查核中…";
+    var url =
+      (checkinConfig.apiBase || "") +
+      "/api/javstar/pose-allowance?event=" +
+      encodeURIComponent(checkinConfig.eventKey) +
+      "&phone=" +
+      encodeURIComponent(digits);
+    fetch(url)
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (el.phoneBtn) el.phoneBtn.disabled = false;
+        if (!d || !d.ok) {
+          if (el.phoneHint) el.phoneHint.textContent = (d && d.error) || "查核失敗，請再試";
+          return;
+        }
+        var n = parseInt(d.photo_tickets, 10) || 0;
+        if (n <= 0) {
+          if (el.phoneHint) el.phoneHint.textContent = "搵唔到你嘅合照券，請搵職員確認";
+          return;
+        }
+        state.phone = digits;
+        state.allowance = n;
+        applyVerifiedUI();
+        save();
+        if (el.qtySection) el.qtySection.scrollIntoView({ behavior: "smooth", block: "start" });
+      })
+      .catch(function () {
+        if (el.phoneBtn) el.phoneBtn.disabled = false;
+        if (el.phoneHint) el.phoneHint.textContent = "連線失敗，請再試";
+      });
+  }
+
+  if (el.phoneBtn) el.phoneBtn.addEventListener("click", verifyPhone);
+  if (el.phoneInput) {
+    el.phoneInput.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); verifyPhone(); }
+    });
   }
 
   /* ---- STEP 1 : quantity ---- */
@@ -2664,10 +2753,18 @@
   }
 
   function loadAllowed() {
-    fetch(API_ALLOWED)
+    return fetch(API_ALLOWED)
       .then(function (r) { return r.json(); })
-      .then(function (d) { if (d && d.ok) { applyAllowed(d.allowed, d.allowedStar, d.allowed3, d.allowedStar3); applyEvent(d.event); setApproveNote(!!d.active); } })
-      .catch(function () {});
+      .then(function (d) {
+        if (d && d.ok) {
+          applyAllowed(d.allowed, d.allowedStar, d.allowed3, d.allowedStar3);
+          applyEvent(d.event);
+          setApproveNote(!!d.active);
+          applyCheckin(d.checkin);
+          updatePhoneGate();
+        }
+      })
+      .catch(function () { updatePhoneGate(); });
   }
 
   /* ---- 公佈倒數彈窗（#revealGate）---- */
@@ -2708,21 +2805,12 @@
   load();
   loadVoteLocal();
   loadLastOrder();
-  buildChips();
   buildGrid();
   renderCustomGrid();
   applySort();
   buildStarGrid();
   buildP3Grid();
   buildP3StarGrid();
-  if (state.count) {
-    Array.prototype.forEach.call(el.qtyChips.children, function (c) {
-      c.classList.toggle("is-on", parseInt(c.dataset.q, 10) === state.count);
-    });
-    el.startBtn.disabled = false;
-    el.qtyHint.textContent = "已選 " + state.count + " 張";
-    el.pickSection.classList.remove("is-hidden");
-  }
   POSES.forEach(function (p) { if (isPicked(p.n)) paintCard(p.n); });
   POSES_3P.forEach(function (p) { if (isPicked(P3_BASE + p.n)) paintCard(P3_BASE + p.n); });
   syncAll();
@@ -2734,12 +2822,19 @@
   var bootView = viewFromHash();
   if (bootView !== "pick") {
     showView(bootView);
-  } else if (!state.count && !document.documentElement.classList.contains("gate-on")) {
-    /* 一入網站即彈第一步提示：先揀要影幾多張 */
-    openStepModal(1, "先揀你想影幾多張",
-      "揀好張數，就可以逐張揀動作。",
-      "揀張數", function () {
-        if (el.qtySection) el.qtySection.scrollIntoView({ behavior: "smooth", block: "start" });
-      });
+  } else if (!document.documentElement.classList.contains("gate-on")) {
+    if (state.allowance > 0 && state.phone) {
+      openStepModal(1, "先揀你想影幾多張",
+        "揀好張數，就可以逐張揀動作。",
+        "揀張數", function () {
+          if (el.qtySection) el.qtySection.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+    } else {
+      openStepModal(1, "先輸入電話號碼",
+        "我哋會對返你買咗幾多張合照券，決定你可揀幾多張。",
+        "去輸入", function () {
+          if (el.phoneSection) el.phoneSection.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+    }
   }
 })();
