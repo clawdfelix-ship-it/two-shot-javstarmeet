@@ -2726,7 +2726,9 @@
       state.picked = keep;
     }
 
-    var maxN = Math.min(MAX_QTY, visPoses().length);
+    // 已驗證嘅客人：chips 上限受合照券配額限制；否則只受可見動作數限制。
+    var capN = (state.allowance > 0 && state.phone) ? Math.min(state.allowance, MAX_QTY) : MAX_QTY;
+    var maxN = Math.min(capN, visPoses().length);
     if (state.count > maxN) {
       state.count = maxN;
       if (state.picked.length > maxN) {
