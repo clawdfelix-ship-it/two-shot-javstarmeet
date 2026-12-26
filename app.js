@@ -2832,6 +2832,11 @@
 
   /* ---- boot ---- */
   load();
+  /* 2026-12-26：暫時唔再要求入電話 —— 一入網站就開放任揀（上限 MAX_QTY），
+     唔理券數。想回復電話驗證：刪咗呢段，同埋移除 index.html
+     #phoneSection 嘅 is-hidden 即可。 */
+  state.phone = SKIP_PHONE;
+  state.allowance = MAX_QTY;
   loadVoteLocal();
   loadLastOrder();
   buildGrid();
