@@ -18,6 +18,7 @@
   var P3_STAR_BASE = 3000;                  // 三人星星內部編號 = P3_STAR_BASE + 索引（3001..）
   var MAX_QTY = 12;
   var PREVIEW_PHONE = "95713359";   // 未買合照券示範號碼：唔查 DB，開放任揀數量
+  var SKIP_PHONE = "0";             // 跳過電話驗證嘅哨兵值（純數字方便持久化；唔會同真實號碼撞）
   var STORE_KEY = "javstar_pose_picker_v1";
 
   var state = { count: 0, picked: [], shot: {}, star: {}, custom: [], seq: 1, phone: "", allowance: 0 };
@@ -32,7 +33,7 @@
     brandHome: $("brandHome"),
     wishBtn: $("wishBtn"), wishCount: $("wishCount"),
     qtyChips: $("qtyChips"), startBtn: $("startBtn"), qtyHint: $("qtyHint"), qtySection: $("qtySection"),
-    phoneSection: $("phoneSection"), phoneInput: $("phoneInput"), phoneBtn: $("phoneBtn"), phoneHint: $("phoneHint"),
+    phoneSection: $("phoneSection"), phoneInput: $("phoneInput"), phoneBtn: $("phoneBtn"), phoneSkip: $("phoneSkip"), phoneHint: $("phoneHint"),
     pickSection: $("pickSection"), poseGrid: $("poseGrid"), sortBar: $("sortBar"),
     approveNote: $("approveNote"),
     starZone: $("starZone"), starGrid: $("starGrid"), starZoneNote: $("starZoneNote"),
@@ -358,7 +359,9 @@
     if (el.phoneHint) {
       el.phoneHint.textContent = (state.phone === PREVIEW_PHONE)
         ? "示範模式 · 可任揀數量"
-        : "你有 " + state.allowance + " 張合照券";
+        : (state.phone === SKIP_PHONE)
+          ? "已跳過驗證 · 可任揀數量"
+          : "你有 " + state.allowance + " 張合照券";
     }
   }
 
@@ -424,7 +427,17 @@
       });
   }
 
+  /* 跳過電話輸入：唔查 DB，開放任揀數量（同示範號碼嘅待遇一樣）。 */
+  function skipPhone() {
+    state.phone = SKIP_PHONE;
+    state.allowance = MAX_QTY;
+    applyVerifiedUI();
+    save();
+    if (el.qtySection) el.qtySection.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   if (el.phoneBtn) el.phoneBtn.addEventListener("click", verifyPhone);
+  if (el.phoneSkip) el.phoneSkip.addEventListener("click", skipPhone);
   if (el.phoneInput) {
     el.phoneInput.addEventListener("keydown", function (e) {
       if (e.key === "Enter") { e.preventDefault(); verifyPhone(); }
