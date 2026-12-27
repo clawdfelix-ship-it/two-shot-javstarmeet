@@ -319,23 +319,26 @@
 
       function itemHtml(it) {
         var kind = it.kind || "pose";
-        var badge = kind === "custom" ? "自訂動作" : (it.label || "");
+        var isCustomKind = kind === "custom" || kind === "p3custom";
+        var is3p = kind === "p3" || kind === "p3star" || kind === "p3any" || kind === "p3custom";
+        var isAnyKind = kind === "any" || kind === "p3any";
+        var badge = kind === "custom" ? "自訂動作" : (kind === "p3custom" ? "三人自訂動作" : (it.label || ""));
         var media;
-        if (it.thumb && (kind === "pose" || kind === "star" || kind === "custom" || kind === "p3" || kind === "p3star")) {
+        if (it.thumb && (kind === "pose" || kind === "star" || kind === "custom" || kind === "p3" || kind === "p3star" || kind === "p3custom")) {
           var src = esc(it.thumb);
           media = '<img src="' + src + '" loading="lazy" decoding="async" alt="' + esc(it.label) + '" onerror="this.replaceWith(Object.assign(document.createElement(\'span\'),{className:\'art\',textContent:\'?\'}))">';
         } else {
-          media = '<span class="art" aria-hidden="true">' + (kind === "any" ? "?" : "✦") + "</span>";
+          media = '<span class="art" aria-hidden="true">' + (isAnyKind ? "?" : "✦") + "</span>";
         }
-        var cap = (kind === "custom" && it.label && it.label !== badge)
+        var cap = (isCustomKind && it.label && it.label !== badge)
           ? '<figcaption class="cap">' + esc(it.label) + "</figcaption>"
           : "";
         var badgeHtml = badge ? '<span class="num">' + esc(badge) + "</span>" : "";
         var starHtml = it.star ? '<span class="star-tag">' + esc(it.star) + "</span>" : "";
         var shotKey = (it.shot === "phone" || it.shot === "polaroid") ? it.shot : "";
         var shotHtml = '<span class="shot ' + (shotKey || "other") + '">' + shotText(shotKey) + "</span>";
-        var cls = "item" + (kind === "custom" ? " is-custom" : "")
-          + (kind === "p3" || kind === "p3star" ? " is-3p" : "");
+        var cls = "item" + (isCustomKind ? " is-custom" : "")
+          + (is3p ? " is-3p" : "");
         return '<figure class="' + cls + '">' +
           badgeHtml + shotHtml + starHtml + media + cap +
         "</figure>";
