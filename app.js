@@ -627,6 +627,7 @@
   var ZOOM_SVG = '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>';
   var HEART_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 4.6 13a4.9 4.9 0 0 1 7-6.9l.4.4.4-.4a4.9 4.9 0 0 1 7 6.9Z"/></svg>';
   var LOCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>';
+  var WARN_HTML = '<span class="card-warn">圖片只供參考，請勿接觸女優</span>';
 
   function buildGrid() {
     var cards = [];
@@ -640,6 +641,7 @@
       card.innerHTML =
         '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="' + label(p.n) + '">' +
         '<span class="card-check">\u2713</span>' +
+        WARN_HTML +
         '<button class="card-zoom" type="button" aria-label="睇大圖">' + ZOOM_SVG + "</button>" +
         '<span class="card-foot">' +
           '<span class="card-tag"><em>POSE</em><b>' + pad(p.n) + "</b></span>" +
@@ -915,6 +917,7 @@
         '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="' + label(n) + '">' +
         '<span class="card-check">\u2713</span>' +
         '<span class="card-lock" aria-hidden="true">' + LOCK_SVG + "</span>" +
+        WARN_HTML +
         '<button class="card-zoom" type="button" aria-label="睇大圖">' + ZOOM_SVG + "</button>" +
         '<span class="card-foot">' +
           '<span class="card-tag"><em>\u2605</em><b>' + pad(p.n) + "</b></span>" +
@@ -950,6 +953,7 @@
       card.innerHTML =
         '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="' + label(n) + '">' +
         '<span class="card-check">\u2713</span>' +
+        WARN_HTML +
         '<button class="card-zoom" type="button" aria-label="睇大圖">' + ZOOM_SVG + "</button>" +
         '<span class="card-foot">' +
           '<span class="card-tag"><em>三人</em><b>' + pad(p.n) + "</b></span>" +
@@ -994,6 +998,7 @@
         '<img src="' + p.thumb + '" loading="lazy" decoding="async" alt="' + label(n) + '">' +
         '<span class="card-check">\u2713</span>' +
         '<span class="card-lock" aria-hidden="true">' + LOCK_SVG + "</span>" +
+        WARN_HTML +
         '<button class="card-zoom" type="button" aria-label="睇大圖">' + ZOOM_SVG + "</button>" +
         '<span class="card-foot">' +
           '<span class="card-tag"><em>\u2605三人</em><b>' + pad(p.n) + "</b></span>" +
@@ -1972,6 +1977,7 @@
       '<img src="' + c.img + '" loading="lazy" decoding="async" alt="' + escapeHtml(cap) + '">' +
       '<span class="card-check">\u2713</span>' +
       '<button class="card-del" type="button" aria-label="\u522a\u9664\u81ea\u8a02\u52d5\u4f5c">\u2715</button>' +
+      WARN_HTML +
       '<span class="card-foot">' +
         '<span class="card-tag"><em>\u81ea\u8a02</em><b>' + escapeHtml(cap) + "</b></span>" +
       "</span>";
@@ -2067,6 +2073,7 @@
       '<img src="' + c.img + '" loading="lazy" decoding="async" alt="' + escapeHtml(cap) + '">' +
       '<span class="card-check">\u2713</span>' +
       '<button class="card-del" type="button" aria-label="\u522a\u9664\u4e09\u4eba\u81ea\u8a02\u52d5\u4f5c">\u2715</button>' +
+      WARN_HTML +
       '<span class="card-foot">' +
         '<span class="card-tag"><em>\u4e09\u4eba\u81ea\u8a02</em><b>' + escapeHtml(cap) + "</b></span>" +
       "</span>";
