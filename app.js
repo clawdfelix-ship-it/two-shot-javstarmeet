@@ -1442,8 +1442,10 @@
       var card = document.createElement("div");
       card.className = "wp-card" + (isAny(n) || isP3Any(n) ? " is-any" : "") + (isCustom(n) || isP3Custom(n) ? " is-custom" : "");
       var m = shotOf(k);
+      var noImg = isAny(n) || isP3Any(n);
       card.innerHTML =
         itemMedia(it, true) +
+        (noImg ? "" : WARN_HTML) +
         (m ? '<span class="wp-shot is-' + m + '">' + SHOT_SVG[m] + SHOT_LABEL[m] + "</span>" : "") +
         '<span class="wp-num">' + escapeHtml(itemLabel(it)) + "</span>" +
         '<button class="wp-del" type="button" aria-label="移除">\u2715</button>';
@@ -1485,7 +1487,10 @@
       card.dataset.n = n;
       card.dataset.k = k;
       card.innerHTML =
-        itemMedia(it, false) +
+        '<div class="shot-media">' +
+          itemMedia(it, false) +
+          WARN_HTML +
+        "</div>" +
         '<div class="shot-body">' +
           '<span class="shot-num">' + escapeHtml(itemLabel(it)) + "</span>" +
           '<div class="shot-opts" role="group" aria-label="' + escapeHtml(itemLabel(it)) + '嘅拍攝方式">' +

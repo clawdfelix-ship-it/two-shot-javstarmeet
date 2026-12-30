@@ -533,6 +533,18 @@ main {
   pointer-events: none;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
 }
+/* 放大圖（lightbox）／影法頁／確認清單嘅警示 label ------------ */
+.lb-media { position: relative; display: grid; place-items: center; }
+.lightbox .lb-warn {
+  left: 14px; right: 14px; bottom: 14px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+.shot-media { position: relative; }
+.shot-media .card-warn { left: 10px; right: 10px; bottom: 10px; padding: 5px 8px; font-size: 11px; }
+.wp-card .card-warn { left: 12px; right: 12px; bottom: 84px; padding: 5px 10px; font-size: 12.5px; }
 .card-tag {
   display: inline-grid;
   gap: 1px;
